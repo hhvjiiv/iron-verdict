@@ -4,6 +4,12 @@ A first-person military shooter for phones and browsers: five maps, five modes, 
 
 This branch is what runs online. The game itself, with its art, maps and tools, is on branch [`source`](../../tree/source).
 
+## Play on Android
+
+**[Download the Android app](https://github.com/hhvjiiv/iron-verdict/raw/android/iron-verdict.apk)** (235 MB)
+
+Open the file, allow apps from this source and tap **Install**. It needs Android 7 or newer on a 64-bit phone, and it plays online together with everyone who uses the browser version. It does not run on iPhones. More on branch [`android`](../../tree/android).
+
 ## Put it online
 
 On [Railway](https://railway.com):
