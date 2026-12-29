@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Iron Verdict</title>
+<meta name="claude:search" content="Iron Verdict is a first-person military shooter that runs in the browser on desktop and phones, in the style of modern mobile multiplayer shooters. Pick a mode and map, build a loadout in the gunsmith and fight 5v5 against AI operators, with ranked, a battle pass and daily orders to work through. Lifelike 3D arenas: a desert base, a city at dusk, a steelworks, an arctic radar station and a training ground.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#0B0D0F">
+<style>
+@font-face{font-family:"IV Title";src:url(title.woff);font-weight:800;font-display:swap}
+@font-face{font-family:"IV Text";src:url(text.woff);font-weight:500;font-display:swap}
+html,body{margin:0;height:100%;background:#0B0D0F;color:#F2EFE8;font:500 15px/1.5 "IV Text",system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none}
+#canvas{display:block;position:fixed;inset:0;width:100%;height:100%;outline:none}
+#gate{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:max(24px,5vh) max(28px,4.5vw);box-sizing:border-box;background:#0B0D0F url(key.jpg) 72% 38%/cover no-repeat;transition:opacity .45s;z-index:2;isolation:isolate}
+#gate[hidden]{display:none}
+#gate::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(9,11,13,.90) 0,rgba(9,11,13,.62) 34%,rgba(9,11,13,0) 62%),linear-gradient(0deg,rgba(9,11,13,.94) 0,rgba(9,11,13,.35) 30%,rgba(9,11,13,0) 52%)}
+#gate.off{opacity:0;pointer-events:none}
+#gate svg{width:min(600px,70vw,104vh);height:auto;display:block}
+.row{display:flex;gap:28px;align-items:flex-end;justify-content:space-between;margin-top:26px}
+.bar{flex:1;max-width:620px}
+.bar i{display:block;height:4px;background:rgba(242,239,232,.14)}
+.bar b{display:block;height:4px;width:0;background:#D4FF3A;transition:width .2s}
+#msg{margin:0 0 10px;color:rgba(242,239,232,.72)}
+#go{display:none;border:0;padding:17px 46px;font:800 27px/1 "IV Title","Arial Narrow",sans-serif;letter-spacing:.01em;color:#10140A;background:#D4FF3A;clip-path:polygon(11px 0,100% 0,100% calc(100% - 11px),calc(100% - 11px) 100%,0 100%,0 11px);cursor:pointer}
+#go:hover{background:#E9FF93}#go:focus-visible{outline:3px solid #F2EFE8;outline-offset:-6px}
+.ready #go{display:block}
+dl{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:3px 16px;margin:22px 0 0;max-width:620px;font-size:13px;color:rgba(242,239,232,.6)}
+dt{color:#F2EFE8}dd{margin:0}
+#turn{display:none}
+@media (pointer:coarse),(max-height:430px){dl{display:none}}
+@media (pointer:coarse) and (orientation:portrait){#turn{display:block;margin:14px 0 0;color:#D4FF3A}.row{flex-direction:column;align-items:stretch}.bar{max-width:none}}
+@media (prefers-reduced-motion:reduce){#gate,.bar b{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0"></canvas>
+<main id="gate">
+  <svg viewBox="0 0 9967 1600" role="img" aria-label="Iron Verdict"><path d="M80 1600V0H380V1600Z M540 1600V0H926Q1150 0 1250 90Q1349 181 1356 390Q1358 446 1358 488Q1359 530 1358 572Q1358 614 1356 670Q1352 800 1312 883Q1273 966 1190 1010L1378 1600H1060L908 1060H840V1600ZM840 796H926Q989 796 1021 767Q1053 738 1056 686Q1059 637 1060 584Q1061 530 1060 476Q1059 423 1056 374Q1053 321 1021 292Q989 264 926 264H840Z M1910 1620Q1690 1620 1592 1527Q1493 1434 1488 1218Q1486 1120 1485 1014Q1484 908 1484 799Q1484 690 1485 584Q1486 478 1488 380Q1493 165 1592 72Q1690 -20 1910 -20Q2131 -20 2227 72Q2323 165 2330 380Q2334 480 2336 586Q2338 692 2338 800Q2338 909 2336 1014Q2334 1120 2330 1218Q2323 1434 2227 1527Q2131 1620 1910 1620ZM1910 1376Q1969 1376 1999 1350Q2029 1323 2030 1274Q2035 1172 2037 1050Q2039 928 2039 799Q2039 670 2037 548Q2035 426 2030 324Q2029 276 1998 250Q1967 224 1910 224Q1853 224 1822 250Q1790 276 1788 324Q1784 426 1782 548Q1779 670 1779 799Q1779 928 1782 1050Q1784 1172 1788 1274Q1790 1323 1822 1350Q1853 1376 1910 1376Z M2487 1600V0H2921L3041 510L3151 1336H3203L3147 686L3123 0H3413V1600H2957L2837 1076L2755 262H2699L2751 986L2777 1600Z" fill="#F2EFE8"/><path transform="translate(3941 0)" d="M252 1600 20 0H330L448 802L466 1336H522L540 802L658 0H968L736 1600Z M1068 1600V0H1760V264H1368V654H1740V918H1368V1336H1760V1600Z M1884 1600V0H2270Q2494 0 2594 90Q2693 181 2700 390Q2702 446 2702 488Q2703 530 2702 572Q2702 614 2700 670Q2696 800 2656 883Q2617 966 2534 1010L2722 1600H2404L2252 1060H2184V1600ZM2184 796H2270Q2333 796 2365 767Q2397 738 2400 686Q2403 637 2404 584Q2405 530 2404 476Q2403 423 2400 374Q2397 321 2365 292Q2333 264 2270 264H2184Z M2838 1600V0H3244Q3469 0 3570 96Q3670 191 3674 410Q3677 549 3678 674Q3679 799 3678 924Q3677 1049 3674 1188Q3670 1408 3570 1504Q3469 1600 3244 1600ZM3138 1336H3244Q3307 1336 3340 1307Q3373 1278 3374 1224Q3377 1117 3378 1011Q3380 905 3380 799Q3380 693 3378 586Q3377 480 3374 374Q3373 321 3340 292Q3307 264 3244 264H3138Z M3828 1600V0H4128V1600Z M4703 1620Q4477 1620 4382 1527Q4286 1434 4281 1218Q4280 1135 4279 1026Q4278 917 4278 800Q4278 682 4279 572Q4280 463 4281 378Q4284 195 4384 88Q4483 -20 4703 -20Q4919 -20 5016 72Q5113 165 5119 380Q5120 413 5120 452Q5120 490 5119 528Q5118 567 5117 600H4817Q4818 563 4819 512Q4820 462 4820 412Q4820 361 4819 324Q4818 276 4788 250Q4757 224 4703 224Q4646 224 4614 250Q4583 276 4581 324Q4577 429 4576 551Q4574 673 4574 800Q4574 927 4576 1048Q4577 1170 4581 1274Q4583 1323 4614 1350Q4646 1376 4703 1376Q4762 1376 4794 1350Q4826 1323 4827 1274Q4828 1238 4828 1188Q4829 1137 4828 1086Q4828 1036 4827 1000H5127Q5129 1048 5129 1109Q5129 1170 5127 1218Q5121 1434 5022 1527Q4924 1620 4703 1620Z M5457 1600V264H5200V0H6014V264H5757V1600Z" fill="#D4FF3A"/></svg>
+  <dl><dt>WASD</dt><dd>Move, Shift to sprint</dd><dt>Mouse</dt><dd>Aim, right button for sights</dd><dt>C / Z</dt><dd>Crouch or slide, prone</dd><dt>R / Q</dt><dd>Reload, swap weapon</dd><dt>G / 4 / V</dt><dd>Lethal, tactical, melee</dd><dt>F / 5-7</dt><dd>Interact, kill streaks</dd></dl>
+  <p id="turn">Turn your phone sideways to play.</p>
+  <div class="row"><div class="bar"><p id="msg">Loading</p><i><b id="fill"></b></i></div><button id="go" type="button">ENTER</button></div>
+</main>
+<script>
+// Sits between the engine and WebGL. The engine sends some twelve thousand calls a frame and most of them set something to what
+// it already is. On iPhones and iPads every call travels to another process, so the repeats cost more time than the drawing.
+// Calls that change nothing stop here, and nothing waits for an answer in the middle of a frame.
+// tools/web/glcheck.js compares the state seen by real draw calls with what the engine asked for.
+(() => {
+  const proto = HTMLCanvasElement.prototype, open = proto.getContext;
+  proto.getContext = function (type, attrs) {
+    const g = open.call(this, type, attrs);
+    if (g && type === 'webgl2' && !g.ivFast) { g.ivFast = true; if (!/[?&]plaingl\b/.test(location.search)) fast(g); }
+    return g;
+  };
+  function fast(gl) {
+    const P = WebGL2RenderingContext.prototype, U = undefined;
+    // Apple's graphics layer rewrites the index list of every draw that uses "flat" values unless the first corner of a triangle
+    // supplies them. All three corners carry the same value in this game, so either corner will do.
+    const pv = gl.getExtension('WEBGL_provoking_vertex'), id = gl.getExtension('WEBGL_debug_renderer_info'); window.IV_GPU = id ? gl.getParameter(id.UNMASKED_RENDERER_WEBGL) : ''; // the first quality level is chosen by it
+    if (pv) pv.provokingVertexWEBGL(pv.FIRST_VERTEX_CONVENTION_WEBGL);
+
+    // ---- textures: a unit is selected only when something is really bound to it or uploaded.
+    // When the resolution changes the engine makes its new buffers on whichever unit was used last and leaves that unit empty. The sky
+    // then misses the light settings that sat there and turns black for a frame. A unit gets back what it held before a texture was made on it.
+    const T = new Array(128).fill(U), held = new Array(128).fill(null), made = new Array(128).fill(null), slot = (t) => (t === 3553 ? 0 : t === 35866 ? 1 : t === 32879 ? 2 : 3);
+    let unit = 0, want = 0; const { activeTexture, bindTexture, deleteTexture, texParameteri, texParameterf } = P;
+    const select = () => { if (unit !== want) { unit = want; activeTexture.call(gl, 33984 + want); } };
+    gl.activeTexture = (u) => { want = u - 33984; };
+    gl.bindTexture = (t, x) => {
+      if (x === U) x = null; const i = want * 4 + slot(t), was = T[i]; if (was === x) return;
+      if (x === null) { if (made[i] !== null) { made[i] = null; x = held[i]; } } else if (x.ivSeen) made[i] = null; else { x.ivSeen = true; if (made[i] === null) held[i] = was === U ? null : was; made[i] = x; }
+      T[i] = x; select(); bindTexture.call(gl, t, x);
+    };
+    gl.deleteTexture = (x) => { if (x) for (let i = 0; i < 128; i++) { if (T[i] === x) { T[i] = U; made[i] = null; } if (held[i] === x) held[i] = null; } deleteTexture.call(gl, x); };
+    const param = (f, keep) => (t, p, v) => { const x = T[want * 4 + slot(t)]; if (x) { const c = x.ivP || (x.ivP = new Map()); if (keep && c.get(p) === v) return; c.set(p, v); } select(); f.call(gl, t, p, v); };
+    gl.texParameteri = param(texParameteri, true); gl.texParameterf = param(texParameterf, true);
+    for (const n of ['texImage2D', 'texImage3D', 'texSubImage2D', 'texSubImage3D', 'texStorage2D', 'texStorage3D', 'compressedTexImage2D', 'compressedTexImage3D', 'compressedTexSubImage2D', 'compressedTexSubImage3D', 'copyTexImage2D', 'copyTexSubImage2D', 'copyTexSubImage3D', 'generateMipmap', 'getTexParameter']) {
+      const f = P[n]; gl[n] = (...a) => { select(); return f.apply(gl, a); };
+    }
+
+    // ---- vertex arrays and buffers
+    const layout = () => ({ eb: U, on: new Array(16).fill(U), at: new Array(16).fill(U), dv: new Array(16).fill(U) });
+    const plain = layout(), gen = new Map(), ubo = []; let vao = null, A = plain, ab = {};
+    const { bindVertexArray, deleteVertexArray, bindBuffer, bindBufferBase, bindBufferRange, deleteBuffer, enableVertexAttribArray, disableVertexAttribArray, vertexAttribPointer, vertexAttribIPointer, vertexAttribDivisor } = P;
+    gl.bindVertexArray = (v) => { if (v === U) v = null; if (vao === v) return; vao = v; A = v ? v.ivA || (v.ivA = layout()) : plain; bindVertexArray.call(gl, v); };
+    gl.deleteVertexArray = (v) => { if (v && vao === v) { vao = null; A = plain; } deleteVertexArray.call(gl, v); };
+    gl.bindBuffer = (t, b) => {
+      if (b === U) b = null;
+      if (t === 34962) { if (ab === b) return; ab = b; } else if (t === 34963) { if (A.eb === b) return; A.eb = b; } else if (t !== 35982) { if (gen.get(t) === b) return; gen.set(t, b); }
+      bindBuffer.call(gl, t, b);
+    };
+    gl.bindBufferBase = (t, i, b) => { if (b === U) b = null; if (t === 35345) { if (ubo[i] === b) return gl.bindBuffer(t, b); ubo[i] = b; gen.set(t, b); } bindBufferBase.call(gl, t, i, b); };
+    gl.bindBufferRange = (t, i, b, o, s) => { if (t === 35345) { ubo[i] = U; gen.set(t, b === U ? null : b); } bindBufferRange.call(gl, t, i, b, o, s); };
+    gl.deleteBuffer = (b) => {
+      if (b) { if (ab === b) ab = {}; if (A.eb === b) A.eb = U; for (const [k, v] of gen) if (v === b) gen.delete(k); for (let i = 0; i < ubo.length; i++) if (ubo[i] === b) ubo[i] = U; for (let i = 0; i < A.at.length; i++) if (A.at[i] !== U && A.at[i].b === b) A.at[i] = U; }
+      deleteBuffer.call(gl, b);
+    };
+    gl.enableVertexAttribArray = (i) => { if (A.on[i] === true) return; A.on[i] = true; enableVertexAttribArray.call(gl, i); };
+    gl.disableVertexAttribArray = (i) => { if (A.on[i] === false) return; A.on[i] = false; disableVertexAttribArray.call(gl, i); };
+    gl.vertexAttribDivisor = (i, d) => { if (A.dv[i] === d) return; A.dv[i] = d; vertexAttribDivisor.call(gl, i, d); };
+    const known = (i, s, t, n, st, o) => { // n: normalised or not, 2 for whole numbers
+      const k = A.at[i]; if (k === U) { A.at[i] = { b: ab, s, t, n, st, o }; return false; }
+      if (k.b === ab && k.o === o && k.st === st && k.s === s && k.t === t && k.n === n) return true;
+      k.b = ab; k.s = s; k.t = t; k.n = n; k.st = st; k.o = o; return false;
+    };
+    gl.vertexAttribPointer = (i, s, t, n, st, o) => { if (!known(i, s, t, n ? 1 : 0, st, o)) vertexAttribPointer.call(gl, i, s, t, n, st, o); };
+    gl.vertexAttribIPointer = (i, s, t, st, o) => { if (!known(i, s, t, 2, st, o)) vertexAttribIPointer.call(gl, i, s, t, st, o); };
+
+    // ---- programs: every uniform remembers its last value. elements of arrays can be written through more than one handle, those always pass
+    let prog = U; const { useProgram, linkProgram, getUniformLocation } = P;
+    gl.useProgram = (p) => { if (p === U) p = null; if (prog === p) return; prog = p; useProgram.call(gl, p); };
+    gl.linkProgram = (p) => { if (prog === p) prog = U; linkProgram.call(gl, p); };
+    gl.getUniformLocation = (p, n) => { const l = getUniformLocation.call(gl, p, n); if (l && n.endsWith(']')) l.ivPass = true; return l; };
+    for (const n of ['uniform1f', 'uniform1i', 'uniform1ui']) { const f = P[n]; gl[n] = (l, x) => { if (!l) return; if (l.iv === x && !l.ivPass) return; l.iv = x; f.call(gl, l, x); }; }
+    for (const n of ['uniform2f', 'uniform3f', 'uniform4f', 'uniform2i', 'uniform3i', 'uniform4i']) { const f = P[n]; gl[n] = (l, x, y, z, w) => { if (!l) return; const v = l.iv; if (v && !l.ivPass && v[0] === x && v[1] === y && v[2] === z && v[3] === w) return; l.iv = [x, y, z, w]; f.call(gl, l, x, y, z, w); }; }
+    const stays = (l, h, o, size) => {
+      let v = l.iv; if (!v) { v = l.iv = new Array(size); for (let i = 0; i < size; i++) v[i] = h[o + i]; return false; }
+      let i = 0; while (i < size && v[i] === h[o + i]) i++;
+      if (i === size) return true; for (; i < size; i++) v[i] = h[o + i]; return false;
+    };
+    for (const [n, size] of [['uniform1fv', 1], ['uniform2fv', 2], ['uniform3fv', 3], ['uniform4fv', 4], ['uniform1iv', 1], ['uniform2iv', 2], ['uniform3iv', 3], ['uniform4iv', 4], ['uniform1uiv', 1], ['uniform2uiv', 2], ['uniform3uiv', 3], ['uniform4uiv', 4]]) {
+      const f = P[n]; gl[n] = (l, h, o, c) => { if (!l) return; if (c !== size || l.ivPass) { l.iv = U; return f.call(gl, l, h, o, c); } if (!stays(l, h, o, size)) f.call(gl, l, h, o, c); };
+    }
+    for (const [n, size] of [['uniformMatrix2fv', 4], ['uniformMatrix3fv', 9], ['uniformMatrix4fv', 16]]) {
+      const f = P[n]; gl[n] = (l, t, h, o, c) => { if (!l) return; if (c !== size || t || l.ivPass) { l.iv = U; return f.call(gl, l, t, h, o, c); } if (!stays(l, h, o, size)) f.call(gl, l, t, h, o, c); };
+    }
+
+    // ---- switches
+    const caps = new Map(), { enable, disable, getParameter, bindFramebuffer, deleteFramebuffer } = P;
+    gl.enable = (c) => { if (caps.get(c) === true) return; caps.set(c, true); enable.call(gl, c); };
+    gl.disable = (c) => { if (caps.get(c) === false) return; caps.set(c, false); disable.call(gl, c); };
+    for (const n of ['depthMask', 'depthFunc', 'cullFace', 'frontFace', 'blendFuncSeparate', 'blendEquationSeparate', 'colorMask', 'viewport', 'scissor', 'polygonOffset', 'lineWidth', 'blendColor', 'clearColor', 'clearDepth', 'clearStencil']) {
+      const f = P[n]; let a = U, b = U, c = U, d = U; gl[n] = (x, y, z, w) => { if (a === x && b === y && c === z && d === w) return; a = x; b = y; c = z; d = w; f.call(gl, x, y, z, w); };
+    }
+    gl.blendFunc = (s, d) => gl.blendFuncSeparate(s, d, s, d); gl.blendEquation = (m) => gl.blendEquationSeparate(m, m);
+    let draw = U, read = U;
+    gl.bindFramebuffer = (t, f) => {
+      if (f === U) f = null;
+      if (t === 36160) { if (draw === f && read === f) return; draw = read = f; } else if (t === 36009) { if (draw === f) return; draw = f; } else { if (read === f) return; read = f; }
+      bindFramebuffer.call(gl, t, f);
+    };
+    gl.deleteFramebuffer = (f) => { if (f) { if (draw === f) draw = U; if (read === f) read = U; } deleteFramebuffer.call(gl, f); };
+
+    // ---- questions: answered from here where possible, each real one makes the page wait for everything sent before it
+    gl.getParameter = (p) => { if (p === 3089 && caps.has(p)) return caps.get(p); if (p === 36006 && draw !== U) return draw; select(); return getParameter.call(gl, p); };
+    gl.fenceSync = () => ({}); gl.deleteSync = () => {}; gl.waitSync = () => {}; gl.isSync = () => true; gl.clientWaitSync = () => 37146; gl.getSyncParameter = (s, p) => (p === 37140 ? 37145 : p === 37138 ? 37142 : p === 37139 ? 37143 : 0);
+  }
+})();
+</script>
+<script src="index.js"></script>
+<script>
+(() => {
+  const $ = (i) => document.getElementById(i), gate = $('gate'), msg = $('msg'), fill = $('fill');
+  window.IV_SIZES = {"maps/foundry.pck": 19806892, "maps/kasir.pck": 23159032, "maps/lobby.pck": 9940364, "maps/meridian.pck": 21783932, "maps/proving.pck": 17789068, "maps/whiteout.pck": 19326812}; // lets the game show real progress when the host does not send a length
+  const SIZE = {"index.wasm": 9519862, "index.pck": 37271912}, PARTS = {"index.pck": ["index-0.pck", "index-1.pck"]}, got = {}, total = Object.values(SIZE).reduce((a, b) => a + b, 0), real = window.fetch.bind(window);
+  const tick = () => { const n = Object.values(got).reduce((a, b) => a + b, 0), p = Math.min(1, n / total); fill.style.width = (p * 100).toFixed(1) + '%'; if (p < 1) msg.textContent = `Loading ${(n / 1048576).toFixed(0)} of ${(total / 1048576).toFixed(0)} MB`; else msg.textContent = 'Starting the engine'; };
+  // large packs are stored in pieces and the engine is stored compressed: stitch and unpack them on the way in
+  const joined = (urls, key) => { let i = 0, rd = null; return new ReadableStream({ async pull(c) { for (;;) { if (!rd) { if (i >= urls.length) return c.close(); const r = await real(urls[i++]); if (!r.ok) return c.error(new Error(`${urls[i - 1]} answered ${r.status}`)); rd = r.body.getReader(); } const { done, value } = await rd.read(); if (done) { rd = null; continue; } if (key in SIZE) { got[key] = (got[key] || 0) + value.length; tick(); } return c.enqueue(value); } } }); };
+  window.fetch = async (u, o) => {
+    const s = new URL(typeof u === 'string' ? u : u.url, document.baseURI), base = new URL('.', document.baseURI).href, rel = s.href.startsWith(base) ? s.href.slice(base.length).split('?')[0] : '';
+    if (rel === 'index.wasm') return new Response(joined(['engine.bin'], rel).pipeThrough(new DecompressionStream('gzip')), { headers: { 'Content-Type': 'application/wasm' } });
+    if (PARTS[rel] || rel === 'index.pck') return new Response(joined(PARTS[rel] || [rel], rel), { headers: { 'Content-Type': 'application/octet-stream' } });
+    return real(u, o);
+  };
+  const fail = (e) => { gate.hidden = false; gate.classList.remove('off', 'ready'); msg.textContent = 'The game could not start: ' + String(e && e.message || e); fill.style.background = '#FF4A38'; };
+  const miss = typeof Engine === 'undefined' ? ['the engine script'] : Engine.getMissingFeatures({ threads: false }); if (miss.length) return fail('this browser lacks ' + miss.join(', '));
+  // a few harmless switches for automated tests. server addresses are never taken from a link
+  const q = new URLSearchParams(location.search), args = ['--main-pack', 'index.pck', '--']; for (const [k, v] of q) if (['match', 'map', 'diff', 'auto', 'warmup', 'screen', 'sub', 'nopop', 'touch', 'log', 'quit'].includes(k) && /^[a-z0-9_.]*$/i.test(v)) args.push(v ? `${k}=${v}` : k);
+  // handed out by the game's own service (server/src/web.js): play online with it
+  if (document.querySelector('meta[name="iv-service"]')) args.push('service=' + location.origin.replace(/^http/, 'ws'));
+  const eng = new Engine({ args, canvas: $('canvas'), canvasResizePolicy: 2, executable: 'index', mainPack: 'index.pck', focusCanvas: true, fileSizes: SIZE, onPrintError: (...a) => console.warn(...a) });
+  tick(); const ready = Promise.all([eng.init('index'), eng.preloadFile('index.pck')]);
+  ready.then(() => { fill.style.width = '100%'; msg.textContent = 'Ready'; gate.classList.add('ready'); if (q.has('auto')) $('go').click(); }, fail);
+  // a dozen shots at once add up to more than a speaker can play and crackle. everything passes a limiter on its way out
+  const link = AudioNode.prototype.connect, ends = new WeakMap(), first = new WeakSet();
+  AudioNode.prototype.connect = function (to, ...a) {
+    const c = this.context; if (to !== c.destination || first.has(this)) return link.call(this, to, ...a);
+    if (!ends.has(c)) { const l = c.createDynamicsCompressor(), g = c.createGain(); l.threshold.value = -10; l.knee.value = 8; l.ratio.value = 16; l.attack.value = 0.001; l.release.value = 0.14; g.gain.value = 0.98; first.add(g); link.call(l, g); link.call(g, c.destination); ends.set(c, l); }
+    link.call(this, ends.get(c), ...a); return to;
+  };
+  // the screen stays on during a match. phones may still take the graphics away from a page that was put aside for a while
+  let on = false; const awake = () => { if (on && document.visibilityState === 'visible' && navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => {}); };
+  document.addEventListener('visibilitychange', awake);
+  $('canvas').addEventListener('webglcontextlost', () => { on = false; gate.hidden = false; gate.classList.remove('off'); gate.classList.add('ready'); msg.textContent = 'Your browser closed the game to save memory. Your progress is saved.'; $('go').textContent = 'RELOAD'; $('go').onclick = () => location.reload(); });
+  // a tap unlocks audio, full screen and landscape on phones
+  $('go').addEventListener('click', async () => {
+    if (matchMedia('(pointer:coarse)').matches) { try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation.lock('landscape'); } catch { /* not allowed here, the game still runs */ } }
+    gate.classList.add('off'); try { await eng.start({ args, canvas: $('canvas') }); setTimeout(() => { gate.hidden = true; }, 600); on = true; awake(); $('canvas').focus(); } catch (e) { fail(e); }
+  }, { once: true });
+  addEventListener('contextmenu', (e) => e.preventDefault());
+})();
+</script>
+</body>
+</html>
