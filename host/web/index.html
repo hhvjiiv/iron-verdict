@@ -152,7 +152,7 @@ dt{color:#F2EFE8}dd{margin:0}
 (() => {
   const $ = (i) => document.getElementById(i), gate = $('gate'), msg = $('msg'), fill = $('fill');
   window.IV_SIZES = {"maps/foundry.pck": 19806892, "maps/kasir.pck": 23159032, "maps/lobby.pck": 9940364, "maps/meridian.pck": 21783932, "maps/proving.pck": 17789068, "maps/whiteout.pck": 19326812}; // lets the game show real progress when the host does not send a length
-  const SIZE = {"index.wasm": 9519862, "index.pck": 37271912}, PARTS = {"index.pck": ["index-0.pck", "index-1.pck"]}, got = {}, total = Object.values(SIZE).reduce((a, b) => a + b, 0), real = window.fetch.bind(window);
+  const SIZE = {"index.wasm": 9519862, "index.pck": 37274584}, PARTS = {"index.pck": ["index-0.pck", "index-1.pck"]}, got = {}, total = Object.values(SIZE).reduce((a, b) => a + b, 0), real = window.fetch.bind(window);
   const tick = () => { const n = Object.values(got).reduce((a, b) => a + b, 0), p = Math.min(1, n / total); fill.style.width = (p * 100).toFixed(1) + '%'; if (p < 1) msg.textContent = `Loading ${(n / 1048576).toFixed(0)} of ${(total / 1048576).toFixed(0)} MB`; else msg.textContent = 'Starting the engine'; };
   // large packs are stored in pieces and the engine is stored compressed: stitch and unpack them on the way in
   const joined = (urls, key) => { let i = 0, rd = null; return new ReadableStream({ async pull(c) { for (;;) { if (!rd) { if (i >= urls.length) return c.close(); const r = await real(urls[i++]); if (!r.ok) return c.error(new Error(`${urls[i - 1]} answered ${r.status}`)); rd = r.body.getReader(); } const { done, value } = await rd.read(); if (done) { rd = null; continue; } if (key in SIZE) { got[key] = (got[key] || 0) + value.length; tick(); } return c.enqueue(value); } } }); };

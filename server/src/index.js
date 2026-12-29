@@ -82,15 +82,19 @@ http.on('upgrade', (req, sock, head) => {
   wss.handleUpgrade(req, sock, head, (ws) => client(ws, req));
 });
 function client(ws, req) {
-  let c = null; let budget = 40; const refill = setInterval(() => { budget = Math.min(40, budget + 10); }, 1000); const late = setTimeout(() => { if (!c) ws.close(); }, 8000); ws.on('error', () => {});
+  let c = null; let budget = 40; const refill = setInterval(() => { budget = Math.min(40, budget + 10); }, 1000); const late = setTimeout(() => { if (!c) ws.close(); }, 45000); ws.on('error', () => {}); ws.alive = true; ws.on('pong', () => { ws.alive = true; }); // a phone can be busy loading for a while before it says hello
+ 
   ws.on('message', (raw) => {
     if (--budget < 0) return; let m; try { m = JSON.parse(raw.toString()); } catch { return; }
     if (!c) {
-      if (m.t !== 'hello' || !/^[0-9a-f]{16}$/.test(m.uid ?? '') || !/^[0-9a-f]{32}$/.test(m.key ?? '')) return ws.close(); const u = store.login(m.uid, m.key, clean(m.name), Math.max(1, Math.min(150, m.level | 0)), String(m.op ?? 'vanguard').slice(0, 16)); if (!u || u.banned) { ws.send(JSON.stringify({ t: 'err', m: u ? 'This account is suspended' : 'Account key mismatch' })); return ws.close(); }
-      online.get(m.uid)?.ws.close(); const secure = req.headers['x-forwarded-proto'] === 'https' || !!req.socket.encrypted; c = { ws, uid: u.uid, name: u.name, level: u.level, op: u.op, rating: u.rating, rank: u.rank, party: null, room: null, queued: false, match: null, host: req.headers.host ?? 'localhost', web: !!m.web, secure }; online.set(c.uid, c); clearTimeout(late); tx(c, { t: 'welcome', name: c.name, rating: Math.round(c.rating), online: online.size, friends: friendList(c.uid), requests: store.q.requests.all(c.uid) }); ripple(c.uid); return;
+      if (m.t !== 'hello' || !/^[0-9a-f]{16}$/.test(m.uid ?? '') || !/^[0-9a-f]{32}$/.test(m.key ?? '')) return ws.close(); const u = store.login(m.uid, m.key, clean(m.name), Math.max(1, Math.min(150, m.level | 0)), String(m.op ?? 'vanguard').slice(0, 16)); if (!u || u.banned) { ws.send(JSON.stringify({ t: 'err', m: u ? 'This account is suspended' : 'Account key mismatch' })); ws.send(JSON.stringify({ t: 'bye', m: '' })); return ws.close(); }
+      const old = online.get(m.uid); if (old) { tx(old, { t: 'bye', m: 'You are playing on another device or tab' }); old.ws.close(); }
+      const secure = req.headers['x-forwarded-proto'] === 'https' || !!req.socket.encrypted; c = { ws, uid: u.uid, name: u.name, level: u.level, op: u.op, rating: u.rating, rank: u.rank, party: null, room: null, queued: false, match: null, host: req.headers.host ?? 'localhost', web: !!m.web, secure }; online.set(c.uid, c); clearTimeout(late); tx(c, { t: 'welcome', name: c.name, rating: Math.round(c.rating), online: online.size, friends: friendList(c.uid), requests: store.q.requests.all(c.uid) }); ripple(c.uid); return;
     }
     if (Object.hasOwn(on, m.t)) try { on[m.t](c, m); } catch (e) { log('bad message', m.t, e.message); }
   });
   ws.on('close', () => { clearInterval(refill); clearTimeout(late); if (c && online.get(c.uid) === c) { unqueue(c); leaveParty(c); leaveRoom(c); online.delete(c.uid); ripple(c.uid); } });
 }
-const timer = setInterval(sweep, 1000); http.listen(config.port, () => log(`service listening on ${config.port}, up to ${config.maxMatches} matches${config.web ? ', browser build at /' : ''}`)); const bye = () => { clearInterval(timer); hosts.stop(); store.close(); process.exit(0); }; process.on('SIGINT', bye); process.on('SIGTERM', bye);
+// browsers answer pings even while the game loads. who does not answer is gone, however quietly
+const pulse = setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) { ws.terminate(); continue; } ws.alive = false; ws.ping(); } }, 25000);
+const timer = setInterval(sweep, 1000); http.listen(config.port, () => log(`service listening on ${config.port}, up to ${config.maxMatches} matches${config.web ? ', browser build at /' : ''}`)); const bye = () => { clearInterval(timer); clearInterval(pulse); hosts.stop(); store.close(); process.exit(0); }; process.on('SIGINT', bye); process.on('SIGTERM', bye);
