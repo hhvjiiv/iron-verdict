@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { rate, split } from '../src/rating.js';
+const p = (uid, rating, team, win, extra = {}) => ({ uid, rating, team, win, draw: false, kills: 10, deaths: 10, matches: 20, rank: 500, ...extra });
+test('winners gain and losers lose', () => { const r = rate([p('a', 1000, 0, true), p('b', 1000, 1, false)], true); assert.ok(r.get('a').rating > 1000); assert.ok(r.get('b').rating < 1000); assert.ok(r.get('a').rank > 500); assert.ok(r.get('b').rank < 500); });
+test('beating a stronger team pays more', () => { const up = rate([p('a', 900, 0, true), p('b', 1300, 1, false)], false); const down = rate([p('a', 1300, 0, true), p('b', 900, 1, false)], false); assert.ok(up.get('a').rating - 900 > down.get('a').rating - 1300); });
+test('casual matches leave rank alone', () => { assert.equal(rate([p('a', 1000, 0, true), p('b', 1000, 1, false)], false).get('a').rank, 500); });
+test('ratings never fall through the floor', () => { assert.ok(rate([p('a', 101, 0, false, { deaths: 40, kills: 0 }), p('b', 101, 1, true)], true).get('a').rating >= 100); });
+test('parties stay together and teams balance', () => { const g = [[{ rating: 1400 }, { rating: 1300 }, { rating: 1350 }], [{ rating: 900 }], [{ rating: 1000 }], [{ rating: 1100 }], [{ rating: 950 }, { rating: 980 }]]; const t = split(g, 5); assert.ok(t); assert.ok(Math.abs(t[0].length - t[1].length) <= 1 + 1); assert.ok(t.some((x) => g[0].every((q) => x.includes(q)))); });
+test('an oversized party cannot be split', () => { assert.equal(split([[1, 2, 3, 4, 5, 6].map(() => ({ rating: 1 }))], 5), null); });

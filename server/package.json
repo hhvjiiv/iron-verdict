@@ -1,0 +1,10 @@
+{
+  "name": "iron-verdict-service",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Matchmaking, parties, friends, private rooms, leaderboards and game server allocation for Iron Verdict",
+  "engines": { "node": ">=22.13" },
+  "scripts": { "start": "node --disable-warning=ExperimentalWarning src/index.js", "test": "node --disable-warning=ExperimentalWarning --test \"test/*.test.js\"" },
+  "dependencies": { "ws": "^8.18.0" }
+}

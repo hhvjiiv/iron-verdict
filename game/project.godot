@@ -1,0 +1,182 @@
+; Engine configuration file.
+config_version=5
+
+[application]
+
+config/service_url=""
+
+config/name="Iron Verdict"
+config/description="Mobile military first-person shooter"
+config/version="1.0.0"
+run/main_scene="res://core/boot.tscn"
+config/features=PackedStringArray("4.8", "Mobile")
+boot_splash/bg_color=Color(0.035, 0.043, 0.051, 1)
+boot_splash/show_image=false
+config/icon="res://ui/icon.png"
+run/max_fps=60
+run/flush_stdout_on_print=true
+run/low_processor_mode=false
+
+[audio]
+
+driver/enable_input=true
+buses/default_bus_layout="res://audio/bus_layout.tres"
+
+[autoload]
+
+Settings="*res://core/settings.gd"
+Packs="*res://core/packs.gd"
+Sfx="*res://core/sfx.gd"
+Profile="*res://core/profile.gd"
+Game="*res://core/game.gd"
+Online="*res://net/online.gd"
+
+[debug]
+
+gdscript/warnings/untyped_declaration=0
+gdscript/warnings/integer_division=0
+gdscript/warnings/narrowing_conversion=0
+gdscript/warnings/shadowed_variable=0
+gdscript/warnings/unused_parameter=0
+
+[display]
+
+window/size/viewport_width=1600
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+window/energy_saving/keep_screen_on=true
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=false
+pointing/emulate_mouse_from_touch=true
+sensors/enable_gyroscope=true
+sensors/enable_gravity=true
+
+[physics]
+
+common/physics_ticks_per_second=60
+common/max_physics_steps_per_frame=4
+3d/physics_engine="Jolt Physics"
+common/physics_interpolation=false
+
+[rendering]
+
+renderer/rendering_method="mobile"
+renderer/rendering_method.mobile="mobile"
+renderer/rendering_method.web="gl_compatibility"
+driver/depth_prepass/enable.web=false
+textures/vram_compression/import_s3tc_bptc=true
+textures/vram_compression/import_etc2_astc=true
+textures/default_filters/anisotropic_filtering_level=2
+anti_aliasing/quality/msaa_3d=0
+lights_and_shadows/directional_shadow/size=1024
+lights_and_shadows/positional_shadow/atlas_size=0
+reflections/sky_reflections/ggx_samples=8
+environment/defaults/default_clear_color=Color(0.035, 0.043, 0.051, 1)
+scaling_3d/mode=0
+
+[shader_globals]
+
+iv_sun_dir={
+"type": "vec3",
+"value": Vector3(0.4, 0.8, 0.3)
+}
+iv_sun_col={
+"type": "vec3",
+"value": Vector3(3, 2.8, 2.5)
+}
+iv_fog={
+"type": "vec4",
+"value": Vector4(0.6, 0.65, 0.7, 0.002)
+}
+iv_fog2={
+"type": "vec4",
+"value": Vector4(1, 0.9, 0.7, 0.02)
+}
+iv_cam={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+iv_sh_mat={
+"type": "mat4",
+"value": Projection(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+}
+iv_sh_par={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+iv_vol_org={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+iv_vol_inv={
+"type": "vec3",
+"value": Vector3(0.01, 0.01, 0.01)
+}
+iv_pano_i={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 1)
+}
+iv_l0p={
+"type": "vec4",
+"value": Vector4(0, -999, 0, 1)
+}
+iv_l0c={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+iv_l1p={
+"type": "vec4",
+"value": Vector4(0, -999, 0, 1)
+}
+iv_l1c={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+iv_l2p={
+"type": "vec4",
+"value": Vector4(0, -999, 0, 1)
+}
+iv_l2c={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+iv_vm_fov={
+"type": "float",
+"value": 1.0
+}
+iv_shadow_tex={
+"type": "sampler2D",
+"value": "res://world/tex/white.png"
+}
+iv_pano={
+"type": "sampler2DArray",
+"value": "res://world/tex/pano_default.res"
+}
+iv_vol_r={
+"type": "sampler3D",
+"value": "res://world/tex/vol_default.res"
+}
+iv_vol_g={
+"type": "sampler3D",
+"value": "res://world/tex/vol_default.res"
+}
+iv_vol_b={
+"type": "sampler3D",
+"value": "res://world/tex/vol_default.res"
+}
+iv_vol_s={
+"type": "sampler3D",
+"value": "res://world/tex/vol_default.res"
+}
+iv_grade={
+"type": "vec4",
+"value": Vector4(1, 1, 0, 1)
+}
+iv_tint={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
