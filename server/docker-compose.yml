@@ -1,0 +1,19 @@
+# On a machine of your own, from the project folder:  DOMAIN=play.example.com docker compose -f server/docker-compose.yml up -d --build
+# Point the domain at the machine first. Caddy fetches the certificate, players open https://play.example.com
+services:
+  verdict:
+    build: { context: .., dockerfile: Dockerfile }
+    restart: unless-stopped
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:-}      # address for Android players who connect without TLS and use UDP
+    ports:
+      - "8900:8900"
+      - "20000-20099:20000-20099/udp"
+    volumes: [ "verdict-data:/data" ]
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${DOMAIN:-localhost} --to verdict:8900
+    ports: [ "80:80", "443:443" ]
+    volumes: [ "caddy-data:/data" ]
+volumes: { verdict-data: {}, caddy-data: {} }
