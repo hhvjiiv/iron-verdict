@@ -10,3 +10,9 @@ Needs Android 7 or newer on a 64-bit phone. All maps are included, nothing is do
 It does not run on iPhones.
 
 Sounds, scans and fonts made by others are listed in the [credits](https://github.com/hhvjiiv/iron-verdict/blob/main/docs/CREDITS.md).
+
+## For the next version
+
+On branch `source`, raise `version/code` in `game/export_presets.cfg` and run `python3 tools/release.py apk --server=wss://<address of the server>`. Sign it with the same key as this version (`IV_KEYSTORE`, `IV_KEY_ALIAS`, `IV_KEY_PASS`), the owner keeps the key file. With any other key, Android refuses to install the update over this version, and players would have to remove the app first, which deletes their level.
+
+Then replace `iron-verdict.apk` on this branch. It is kept in Git LFS because of its size.
