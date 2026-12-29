@@ -6,32 +6,37 @@ signal match_ready(info: Dictionary)
 signal notice(text: String)
 signal rated(change: int, list: Array)
 var parting := "" # said by the menu once it is up again, after a match ended early
-var ws: WebSocketPeer; var state := "off"; var why := ""; var url := ""; var t := 0.0; var retry := 0.0; var friends: Array = []; var party := {}; var invites: Array = []; var requests: Array = []; var queue := {}; var room := {}; var boards := {}; var rating := 0; var players := 0; var ping_t := 0.0; var ping := 0; var sent := 0; var waiting := {}; var rid := 1; var auto := true; var session: NetSession
+var ws: WebSocketPeer; var state := "off"; var why := ""; var url := ""; var t := 0.0; var retry := 0.0; var friends: Array = []; var party := {}; var invites: Array = []; var requests: Array = []; var queue := {}; var room := {}; var boards := {}; var rating := 0; var players := 0; var ping_t := 0.0; var ping := 0; var sent := 0; var waiting := {}; var rid := 1; var auto := true; var pause_ := 2.0; var session: NetSession
 func _ready() -> void: process_mode = Node.PROCESS_MODE_ALWAYS
 func on() -> bool: return state == "on"
 func open(force := false) -> void:
 	if state in ["on", "connecting"] and not force: return
-	url = Settings.server(); if Game.args.has("backend"): url = Game.args.backend
+	if force: auto = true; pause_ = 2.0
+	waiting.erase("hello"); url = Settings.server(); if Game.args.has("backend"): url = Game.args.backend
 	if url == "": state = "off"; return
 	ws = WebSocketPeer.new(); ws.inbound_buffer_size = 1 << 18; if ws.connect_to_url(url) != OK: state = "off"; why = "bad address"; changed.emit(); return
 	state = "connecting"; t = 0.0; changed.emit()
 func close() -> void:
-	if ws: ws.close()
+	auto = false; if ws: ws.close()
 	ws = null; state = "off"; friends = []; party = {}; queue = {}; room = {}; changed.emit()
 func send(m: Dictionary) -> void: if ws and ws.get_ready_state() == WebSocketPeer.STATE_OPEN: ws.send_text(JSON.stringify(m))
 func _process(dt: float) -> void:
 	if queue.size(): queue["t"] = float(queue.get("t", 0.0)) + dt
-	if ws == null: return
+	if ws == null: # phones cut the line whenever the player looks at another app, so try again, ever more patiently
+		if auto and url != "" and state == "off" and DisplayServer.get_name() != "headless":
+			retry -= dt; if retry <= 0.0: pause_ = minf(pause_ * 1.6, 25.0); retry = pause_; open()
+		return
 	t += dt; ws.poll(); var s := ws.get_ready_state()
 	if s == WebSocketPeer.STATE_OPEN:
 		if state == "connecting" and not waiting.has("hello"): waiting["hello"] = true; send({"t": "hello", "uid": Profile.d.uid, "key": Profile.key(), "name": Profile.d.name, "level": Profile.d.level, "op": Profile.d.op, "rank": Profile.d.rank, "v": ProjectSettings.get_setting("application/config/version"), "web": Settings.web})
 		while ws.get_available_packet_count() > 0:
 			var m: Variant = JSON.parse_string(ws.get_packet().get_string_from_utf8()); if m is Dictionary: _rx(m)
 		ping_t -= dt; if ping_t <= 0.0 and state == "on": ping_t = 5.0; sent = Time.get_ticks_msec(); send({"t": "ping"})
-	elif s == WebSocketPeer.STATE_CLOSED or (state == "connecting" and t > 6.0): ws = null; waiting.clear(); var was := state; state = "off"; why = "service unreachable"; queue = {}; room = {}; party = {}; changed.emit(); if was == "on": notice.emit("Connection to the service was lost")
+	elif s == WebSocketPeer.STATE_CLOSED or (state == "connecting" and t > 20.0): ws = null; retry = pause_; waiting.clear(); var was := state; state = "off"; why = "service unreachable"; queue = {}; room = {}; party = {}; changed.emit(); if was == "on": notice.emit("Connection to the service was lost")
 func _rx(m: Dictionary) -> void:
 	match m.get("t", ""):
-		"welcome": state = "on"; waiting.clear(); rating = int(m.get("rating", 1000)); friends = m.get("friends", []); requests = m.get("requests", []); players = int(m.get("online", 1)); if m.has("name"): Profile.d.name = m.name
+		"bye": auto = false; notice.emit(String(m.get("m", ""))) # another device took over, or the account is not welcome
+		"welcome": state = "on"; pause_ = 2.0; waiting.clear(); rating = int(m.get("rating", 1000)); friends = m.get("friends", []); requests = m.get("requests", []); players = int(m.get("online", 1)); if m.has("name"): Profile.d.name = m.name
 		"pong": ping = Time.get_ticks_msec() - sent; players = int(m.get("online", players))
 		"friends": friends = m.get("list", []); requests = m.get("requests", requests)
 		"party": party = m.get("party", {}); if party == null: party = {}

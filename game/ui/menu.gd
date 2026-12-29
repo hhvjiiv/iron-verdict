@@ -43,10 +43,37 @@ func map_tex(id: String) -> Texture2D:
 	return maptex[id]
 ## native text field for names and codes
 func ask(title: String, text: String, maxl: int, cb: Callable) -> void:
+	edit_cb = cb; if Settings.web and Settings.touch: typing = {"title": title, "text": text, "max": maxl, "code": title == "Room code", "caps": true}; modal = "edit"; return
 	edit = LineEdit.new(); edit.text = text; edit.max_length = maxl; edit.placeholder_text = title; edit.position = Vector2(size.x * 0.5 - 220, size.y * 0.30); edit.size = Vector2(440, 62); edit.alignment = HORIZONTAL_ALIGNMENT_CENTER; edit.add_theme_font_override("font", UI.font("cb")); edit.add_theme_font_size_override("font_size", 32); add_child(edit); edit.grab_focus(); edit.select_all(); edit_cb = cb; edit.text_submitted.connect(func(_s: String) -> void: _edit_done(true)); modal = "edit"
+## phone browsers open their own keyboard only in the instant of a touch, which a game cannot promise, so it brings its own
+var typing := {}
+const KEYS := ["1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"]
+func _keyboard() -> void:
+	layer_ = "edit"; rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.026, 0.032, 0.90)); var w := minf(size.x - 140.0, 1180.0); var x := (size.x - w) * 0.5; var kw := w / 10.0; var kh := 84.0; var y := size.y - kh * 5.0 - 26.0; var s: String = typing.text; var full := s.length() >= int(typing.max)
+	tx(String(typing.title).to_upper(), Vector2(size.x * 0.5, 46), 24, UI.DIM, "c", 1); box(Rect2(size.x * 0.5 - 320, 62, 640, 78), Color(0.06, 0.07, 0.08, 0.96), 10, UI.ACC)
+	var shown := s if s.length() < 32 else "..." + s.right(30); tx(shown + ("|" if fmod(t, 1.0) < 0.55 else " "), Vector2(size.x * 0.5, 116), 44, UI.TXT, "cb", 1)
+	for r in 4:
+		var row: String = KEYS[r]; var x0 := x + (w - row.length() * kw) * 0.5
+		for i in row.length():
+			var k := row[i] if typing.caps or r == 0 else row[i].to_lower()
+			if btn("kb%d.%d" % [r, i], Rect2(x0 + i * kw + 4, y + r * kh + 4, kw - 8, kh - 8), k, false, "", 38, not full): typing.text = s + k
+	var last: Array = [["CANCEL", 2.0], ["CLEAR", 1.6]]; if not typing.code: last.append_array([["abc" if typing.caps else "ABC", 1.1], ["#", 0.7], ["-", 0.7], [".", 0.7], [":", 0.7], ["/", 0.7]])
+	last.append_array([["DELETE", 1.8], ["OK", 2.0]]); var sum := 0.0; for q in last: sum += q[1]
+	var at := x; var ky := y + 4 * kh + 8
+	for q in last:
+		var l: String = q[0]; var kr := Rect2(at + 4, ky, w * float(q[1]) / sum - 8, kh - 8); at += w * float(q[1]) / sum
+		if btn("kbx." + l, kr, l, l == "OK", "", 30, s.strip_edges() != "" if l == "OK" else true):
+			match l:
+				"OK": _edit_done(true); return
+				"CANCEL": _edit_done(false); return
+				"CLEAR": typing.text = ""
+				"DELETE": typing.text = s.left(-1)
+				"abc", "ABC": typing.caps = not typing.caps
+				_: if not full: typing.text = s + l
 func _edit_done(ok: bool) -> void:
-	if edit == null: return
-	var s := edit.text; edit.queue_free(); edit = null; modal = ""; if ok and s.strip_edges() != "": edit_cb.call(s.strip_edges())
+	if edit == null and typing.is_empty(): return
+	var s: String = typing.text if typing.size() else edit.text; typing = {}; if edit: edit.queue_free(); edit = null
+	modal = ""; if ok and s.strip_edges() != "": edit_cb.call(s.strip_edges())
 func ui() -> void:
 	ent = minf(1.0, ent + dt * 3.2); var e := 1.0 - pow(1.0 - ent, 3.0); alpha = e
 	if stage: stage.view = {"home": "home", "modes": "wide", "loadout": "gun", "ops": "op", "pass": "career", "store": "career", "career": "career", "set": "career", "social": "wide"}.get(scr, "home"); if scr != "loadout": stage.show_gun({})
@@ -60,6 +87,7 @@ func ui() -> void:
 		_: if S.has(scr): S[scr].draw(self, body)
 	alpha = 1.0; if find_t >= 0.0: _finding()
 	if pop.size(): _popup()
+	if typing.size(): _keyboard(); layer_ = ""
 	if edit:
 		rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.025, 0.03, 0.82))
 		layer_ = "edit"
