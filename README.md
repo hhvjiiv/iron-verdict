@@ -1,6 +1,6 @@
 # Iron Verdict for Android
 
-**[Download the app](https://github.com/hhvjiiv/iron-verdict/raw/android/iron-verdict.apk)** (235 MB)
+**[Download the app](https://github.com/hhvjiiv/iron-verdict/raw/android/iron-verdict.apk)** (264 MB)
 
 1. Open the file when the download is finished
 2. Android asks whether to allow apps from this source. Allow it and tap **Install**. Play Protect may show a warning because the app does not come from the store
