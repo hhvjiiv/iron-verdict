@@ -68,7 +68,7 @@ The Android app needs the address: **Settings → Server**, `wss://<your address
 - The server owns movement, ammunition, damage, respawns and streaks. Clients send inputs only.
 - Each client earns one input tick per server tick, so a sped-up clock gains nothing.
 - Shots are checked against where targets were when the shooter saw them, capped at 300 ms.
-- Enemies that are far away and fully hidden are never sent, so there is nothing for a wall hack to draw.
+- Enemies whom a player can neither see nor hear nor find on the radar are not sent, so there is nothing for a wall hack to draw. The game hides them until the server says where they are.
 - Loadouts are checked for equipment that exists and fits the weapon.
 - Results are accepted only from match servers, signed per match. Suspicious accuracy, headshot rates or packet behaviour raise a flag on the account for review.
 
