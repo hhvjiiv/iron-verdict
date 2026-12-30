@@ -13,7 +13,7 @@ func _notification(what: int) -> void:
 func boot() -> void:
 	get_tree().quit_on_go_back = false
 	if args.has("lag"): var l := String(args.lag).split_floats(","); NetLink.sim = Vector3(l[0] / 1000.0, l[1] / 1000.0 if l.size() > 1 else 0.0, l[2] / 100.0 if l.size() > 2 else 0.0)
-	if args.has("shots") or args.has("quit") or args.has("log"): var tst: Node = load("res://core/auto_test.gd").new(); add_child(tst)
+	if args.has("shots") or args.has("quit") or args.has("log") or args.has("trace"): var tst: Node = load("res://core/auto_test.gd").new(); add_child(tst)
 	if args.has("soak"): var sk: Node = load("res://core/soak.gd").new(); add_child(sk)
 	if args.has("server"): var s: Node = load("res://net/server_main.gd").new(); s.name = "Server"; get_tree().root.add_child.call_deferred(s); return
 	if args.has("match"): start({"map": args.get("map", "kasir"), "mode": args.match, "diff": args.get("diff", "regular"), "auto": args.has("auto"), "warmup": float(args.get("warmup", "3"))}); return
@@ -36,7 +36,7 @@ func start(c: Dictionary) -> void:
 	if c.has("net"): m.net = c.net; c.net.attach(m)
 	else: _offline(m, c)
 	m.finished.connect(_finished)
-	if not DisplayServer.get_name() == "headless": var pc := PlayerCtl.new(); m.add_child(pc); pc.setup(m); m.player = pc
+	if not DisplayServer.get_name() == "headless": var pc := PlayerCtl.new(); m.add_child(pc); pc.setup(m); m.player = pc; m.reserve()
 	await get_tree().process_frame; await get_tree().process_frame; if is_instance_valid(ld): await ld.done()
 	busy = false
 func _offline(m: Match, c: Dictionary) -> void:

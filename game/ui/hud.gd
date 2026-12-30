@@ -32,7 +32,7 @@ func on_event(n: String, a: Array) -> void:
 				if m.mode.id != "br": Sfx.say("go")
 		"hit":
 			hit_t = 0.30; hit_kind = 2 if a[3] else (1 if a[2] == 0 else (3 if a[4] else 0)); Sfx.ui("ui/hit_head" if a[2] == 0 else ("ui/armor" if a[4] else "ui/hit"), linear_to_db(maxf(0.05, float(Settings.v.hit_vol))) - 3.0); Settings.buzz(10, 0.3)
-			if Settings.v.dmg_nums and m.pawns.has(a[0]): var v: Pawn = m.pawns[a[0]]; nums.append([v.global_position + Vector3(randf_range(-.38, .38), v.eye + 0.10 + 0.13 * (nums.size() % 3), 0), str(roundi(a[1])), UI.GOLD if a[2] == 0 else UI.TXT, 0.0])
+			if Settings.v.dmg_nums and m.pawns.has(a[0]): var v: Pawn = m.pawns[a[0]]; nums.append([(a[5] if v.net_hidden and a.size() > 5 else v.global_position) + Vector3(randf_range(-.38, .38), v.eye + 0.10 + 0.13 * (nums.size() % 3), 0), str(roundi(a[1])), UI.GOLD if a[2] == 0 else UI.TXT, 0.0])
 		"hurt":
 			if a[0] == me.id: hurt = minf(1.0, hurt + float(a[2]) / 55.0); if a[1] and a[5] is Vector3: dmg.append([a[5], 1.3]); if dmg.size() > 5: dmg.pop_front()
 			pc.punch += Vector3(randf_range(0.5, 1.6), randf_range(-1.2, 1.2), randf_range(-1.6, 1.6)) * clampf(float(a[2]) / 30.0, 0.3, 1.6) * (0.3 if me.has("toughness") else 1.0); Settings.buzz(40, 0.5); if a[2] > 2.0: Sfx.ui("hit/flesh_%d" % (randi() % 4), -8.0)
@@ -42,7 +42,7 @@ func on_event(n: String, a: Array) -> void:
 		"score": pop(a[0], a[1], UI.ACC); Sfx.ui("ui/capture")
 		"vo": if a[1] == -1 or a[1] == me.team: Sfx.say(a[0], a[0] in ["planted", "defused"])
 		"vo2": var k: String = a[1] if (a[0] == me.team) else a[2]; if k != "": Sfx.say(k)
-		"vo_sq": if m.pawns.has(a[0]): var q: Pawn = m.pawns[a[0]]; if q != me: Sfx.squad(q.id, a[1], q.global_position + Vector3(0, 1.6, 0), ally(q))
+		"vo_sq": if m.pawns.has(a[0]): var q: Pawn = m.pawns[a[0]]; if q != me and not q.net_hidden: Sfx.squad(q.id, a[1], q.global_position + Vector3(0, 1.6, 0), ally(q))
 		"flag": Sfx.ui("ui/capture" if a[1] == me.team else ("ui/lost" if a[1] >= 0 else "ui/tick")); if a[1] >= 0: toast("%s %s" % ["WE HOLD" if a[1] == me.team else "ENEMY HOLDS", a[0]])
 		"hill": announce("NEW HARDPOINT", "MOVE TO THE MARKER", UI.ACC, 2.4); Sfx.ui("ui/match")
 		"round": announce("ROUND %d" % a[0], "ATTACK - PLANT THE CHARGE" if a[1] == me.team else "DEFEND THE SITES", UI.TXT, 3.4); Sfx.ui("ui/go"); if mine(a[2]): toast("YOU CARRY THE CHARGE")
@@ -186,7 +186,7 @@ func _tags(me: Pawn) -> void:
 	if not Settings.v.names: return
 	var o := pc.cam.global_position; var f := -pc.cam.global_basis.z
 	for p in m.pawns.values():
-		if p == me or not p.alive: continue
+		if p == me or not p.alive or p.net_hidden: continue
 		var fr := ally(p); var hd: Vector3 = p.global_position + Vector3(0, p.eye + 0.42, 0); var v := hd - o; var l := v.length(); if not fr and (f.dot((p.global_position + Vector3(0, p.eye * .7, 0) - o).normalized()) < 0.9985 - 0.02 / maxf(l, 1.0) or l > 60.0 or not m.los(o, hd - Vector3(0, .3, 0), true)): continue
 		var s := proj(hd); if s == Vector2.INF or s.x < -60.0 or s.x > size.x + 60.0 or s.y < -40.0 or s.y > size.y + 40.0 or (s.y < 62.0 and absf(s.x - size.x * 0.5) < 260.0): continue
 		var a := clampf(1.3 - l / 60.0, 0.35, 0.95); var c := UI.FRIEND if fr else UI.FOE; _say(p.pname, s, 16, Color(c, a), "c", 1)
@@ -204,7 +204,7 @@ func _radar(me: Pawn) -> void:
 	for s in pub.get("sites", []): var q: Vector2 = tp.call(s[1], true); Icon.disc(self, q, 9, Color(0, 0, 0, 0.6)); _say(s[0], q + Vector2(0, 6), 17, UI.GOLD, "cx", 1, false)
 	var uavon: bool = (m.uav[me.team] > m.time) if m.mode.info.teams else m.uav_ffa.get(me.id, 0.0) > m.time; if uavon: var sw := fmod(t * 0.55, 1.0); draw_arc(c, R * sw, 0, TAU, 40, Color(UI.ACC, 0.5 * (1.0 - sw)), 2.0, true)
 	for p in m.pawns.values():
-		if p == me or not p.alive: continue
+		if p == me or not p.alive or p.net_hidden: continue
 		var q: Vector2 = tp.call(p.global_position, false)
 		if q.distance_to(c) > R - 4:
 			if not (ally(p) and m.mode.info.teams): continue

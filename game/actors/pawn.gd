@@ -19,7 +19,7 @@ var rec := Vector2.ZERO; var rec_out := Vector2.ZERO     # recoil still to recov
 var flash_t := 0.0; var stun := 0.0
 # results for the scoreboard
 var kills := 0; var deaths := 0; var assists := 0; var score := 0; var caps := 0; var streak := 0; var dmg_from := {}; var shots_hit := 0; var heads := 0; var ping := 0
-var earned: Array = []; var regen := true; var view_t := 0.0; var net_seen := 0.0; var net_hidden := false     # streaks in hand, lag compensation time, client side visibility
+var earned: Array = []; var regen := true; var view_t := 0.0; var net_hidden := false     # streaks in hand, lag compensation time, an enemy the server keeps to itself (never set on a server)
 var ev: Array = []      # cosmetic events of this tick: [name, data]
 var cap: CapsuleShape3D
 var history: Array = [] # [time, pos, yaw, stance, pitch] for lag compensation

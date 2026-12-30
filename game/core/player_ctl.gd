@@ -4,10 +4,11 @@ extends Node3D
 var m: Match; var cam: Camera3D; var vm: ViewModel; var hud: Hud; var touch: TouchLayer; var shadow: SunShadow
 var yaw := 0.0; var pitch := 0.0; var seq := 0; var tap := 0; var held := 0     # tap: one shot buttons waiting for the next tick
 var p0 := Vector3.ZERO; var p1 := Vector3.ZERO; var eye0 := 1.62; var fov := 58.0; var shake := 0.0; var roll := 0.0; var punch := Vector3.ZERO; var step_d := 0.0; var dead_t := 0.0; var killer: Pawn; var dead_pos := Vector3.ZERO; var wk := {}; var melee_k := 0; var nade_k := 0; var best_streak := 0; var streaks: Array = []; var start_t := 0.0; var captured := false; var sprint_lock := false; var ads_tog := false; var gyro := Vector2.ZERO; var assist_t: Pawn; var assist_last := Vector2.INF; var breath := 0.0; var scope_sway := Vector2.ZERO; var multi := 0; var multi_t := -9.0; var aim_strike := false; var loadout_i := -1; var in_t := 0.0; var auto_pilot := false; var spect: Pawn; var low_t := 0.0; var pace: Pace; var told := 0; var clock := 0; var see := Vector3.ZERO; var locked := false; var lock_t := 0.0; var voice: VoiceChat
+## auto: the game plays by itself, for tests. A link can carry it, so it is refused in online matches (backend only comes from a command line)
 func setup(mm: Match) -> void:
 	m = mm; process_priority = 10; cam = Camera3D.new(); cam.near = 0.045; cam.far = 900.0 if m.mode.id == "br" else 420.0; cam.cull_mask = 0xFFFFF & ~((1 << 10) | (1 << 11)); cam.keep_aspect = Camera3D.KEEP_HEIGHT; add_child(cam); cam.make_current(); vm = ViewModel.new(); cam.add_child(vm); vm.set_operator(m.me.op if m.me else "vanguard"); vm.visible = false
 	shadow = SunShadow.new(); add_child(shadow); _quality(); Settings.changed.connect(_setting)
-	var l := CanvasLayer.new(); l.layer = 5; add_child(l); hud = Hud.new(); l.add_child(hud); hud.setup(self); touch = TouchLayer.new(); l.add_child(touch); touch.setup(self); Sfx.ambience(m.map.info.meta.get("ambience", "desert")); Sfx.stop_music(1.5); m.event.connect(hud.on_event); start_t = m.time; auto_pilot = Game.args.has("auto"); fov = Settings.v.fov
+	var l := CanvasLayer.new(); l.layer = 5; add_child(l); hud = Hud.new(); l.add_child(hud); hud.setup(self); touch = TouchLayer.new(); l.add_child(touch); touch.setup(self); Sfx.ambience(m.map.info.meta.get("ambience", "desert")); Sfx.stop_music(1.5); m.event.connect(hud.on_event); start_t = m.time; auto_pilot = Game.args.has("auto") and (m.net == null or Game.args.has("backend")); fov = Settings.v.fov
 	if m.net: voice = VoiceChat.new(); add_child(voice); voice.setup(m); if not Settings.v.ptt and Settings.v.voice: voice.talk(true)
 	if m.me: yaw = m.me.yaw; var sp := m.mode.spawns("a"); if sp.size(): cam.global_position = Vector3(sp[0][0], 9.0, sp[0][2]); cam.look_at(Vector3(0, 1, 0))
 	if not Settings.touch and DisplayServer.get_name() != "headless" and not auto_pilot: capture(true)
@@ -98,7 +99,7 @@ func _assist(dt: float) -> void:
 	if not Settings.v.assist_on and not Settings.v.autofire: return
 	var o := cam.global_position; var f := -cam.global_basis.z; var best := 0.0; var str_: float = Settings.v.assist
 	for v in m.pawns.values():
-		if not v.alive or not m.enemies(me, v): continue
+		if not v.alive or v.net_hidden or not m.enemies(me, v): continue
 		var c: Vector3 = v.global_position + Vector3(0, v.eye * 0.76, 0); var d := c - o; var l := d.length(); if l > 55.0 or l < 0.8: continue
 		var a := acos(clampf(f.dot(d / l), -1, 1)); var cone := atan2(0.9, l) + deg_to_rad(3.4); if a > cone: continue
 		var s := 1.0 - a / cone; if s > best and m.los(o, c, true): best = s; assist_t = v

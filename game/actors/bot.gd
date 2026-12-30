@@ -41,7 +41,7 @@ func _scan() -> void:
 	var o := p.eye_pos(); var f := p.aim_dir(); var best: Pawn = null; var bs := 1e9; var half := deg_to_rad(d.fov * 0.5); var blind: bool = p.flash_t > 0.6; var br: bool = m.mode.id == "br"
 	if not blind:
 		for q in m.pawns.values():
-			if not q.alive or not m.enemies(p, q) or q.protect > 0.8: continue
+			if not q.alive or q.net_hidden or not m.enemies(p, q) or q.protect > 0.8: continue
 			var c: Vector3 = q.global_position + Vector3(0, q.eye * 0.82, 0); var v := c - o; var l := v.length(); if l > (150.0 if br else 95.0): continue
 			var ang := acos(clampf(f.dot(v / maxf(l, 0.01)), -1.0, 1.0)); var known: bool = q == target or (hurt_from != Vector3.INF and hurt_from.distance_to(q.eye_pos()) < 2.5) or l < 3.2 + q.move_noise * 4.0 * (0.35 if q.has("deadsilence") else 1.0)
 			if ang > half and not known: continue

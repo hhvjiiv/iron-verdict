@@ -73,6 +73,14 @@ A browser on an iPhone hands every graphics call to another process, so the numb
 - `game/core/pace.gd` trades resolution and effects for a steady frame rate, `--script res://tools/pacetest.gd` runs it against made-up slow devices
 - `python3 tools/web/webkit.py build/web out "match=tdm&map=kasir&touch&nopop" 25 5` plays the build in WebKit, the engine of every iPhone browser
 
+## Who sees whom online
+
+The server only sends the enemies a player can see, hear or find on the radar (`_visible` in `game/net/net_session.gd`), and the player's game hides the others. Both sides are easy to break without noticing, so measure after a change:
+
+- `godot --headless --fixed-fps 60 --path game res://tools/vistest.tscn -- map=kasir mode=tdm secs=100` gives every bot the screen of a player and reports enemies in plain view who were not sent. They should stay below 0.3 % of the time and never be more than 0.2 s late
+- Start a match server and a game with `trace=1`, keep both logs and run `godot --headless --path game res://tools/tracecheck.tscn -- server=<log> client=<log> map=<id>`. It compares what the player saw with where everybody really was. There should be no phantoms at all
+- `godot --path game --fixed-fps 60 res://tools/bodytest.tscn -- map=proving out=<folder>` takes pictures of a soldier who falls and comes back, and counts the figures
+
 ## Changing things
 
 - Weapon, attachment, equipment, mode and progression numbers are all in `game/core/db.gd`

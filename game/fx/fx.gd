@@ -39,8 +39,8 @@ func _prints() -> void:
 ## where soldiers touch the ground
 func _ground() -> void:
 	ct.begin(); var cam := get_viewport().get_camera_3d()
-	if cam: for v: PawnView in m.views.values():
-		if not v.visible or not v.body.visible or v.near_f < 0.3: continue
+	if cam: for v: PawnView in m.views.values() + m.bodies:
+		if not v.shown() or not v.body.visible or v.near_f < 0.3: continue
 		var d := cam.global_position.distance_to(v.pos) * cam.fov / 58.0; if d > 34.0 or (d > 3.0 and not cam.is_position_in_frustum(v.pos) and not cam.is_position_in_frustum(v.pos + Vector3(0, 1.2, 0))): continue
 		var o := v.sk.global_transform * v.rig.touching(2); var h := m.space.intersect_ray(PhysicsRayQueryParameters3D.create(o + Vector3(0, 0.3, 0), o - Vector3(0, 2.4, 0), 1)); if not h.is_empty(): ct.body(v.rig, h.position, h.normal, v.fade * (1.0 - smoothstep(24.0, 34.0, d)))
 	ct.finish()
@@ -55,7 +55,7 @@ func _lasers() -> void:
 			var l: Array = m.player.vm.laser_from() if m.player and m.player.vm.visible else []; if l.is_empty(): continue
 			a = l[0]; k = l[1]; o = cam.global_position; d = -cam.global_basis.z
 		else:
-			var v: PawnView = m.views.get(p.id); if v == null or not v.visible or v.gun == null or v.gun.laser == Vector3.INF or p.sprinting or p.rel_t > 0.0 or cam.global_position.distance_to(p.global_position) > 48.0: continue
+			var v: PawnView = m.views.get(p.id); if v == null or not v.shown() or v.gun == null or v.gun.laser == Vector3.INF or p.sprinting or p.rel_t > 0.0 or cam.global_position.distance_to(p.global_position) > 48.0: continue
 			a = v.gun.global_transform * v.gun.laser
 		var q := PhysicsRayQueryParameters3D.create(o, o + d * 60.0, 1); var h := m.space.intersect_ray(q); var e: Vector3 = h.position + h.normal * 0.012 if not h.is_empty() else o + d * 60.0
 		if lsm == null: var mt := ShaderMaterial.new(); mt.shader = load("res://fx/laser.gdshader"); mt.render_priority = 8; lsm = mkf.call(LMAX, QuadMesh.new(), mt, false); for i in LMAX: _beam(i, a, e, 0.0, 0.0, 0.0)

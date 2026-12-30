@@ -1,6 +1,6 @@
 class_name PawnView
 extends Node3D
-## Visible body of another combatant: model, animation, weapon, shadow caster and positional sound.
+## Visible body of another combatant: model, animation, weapon, shadow caster and positional sound. Without a pawn it is a body whose owner is back in the match (Match._figure).
 const NEAR := [6.0, 10.0, 16.0, 22.0] ## metres within which a soldier keeps every detail, per quality level
 const TPF := {"walk": 1.14, "run": 3.14, "jog": 4.87, "sprint": 7.17}
 var m: Match; var p: Pawn; var model: Node3D; var sk: Skeleton3D; var ap: AnimationPlayer; var rig: BodyRig; var gun: GunModel; var gun_key := ""; var mat: ShaderMaterial; var op := ""; var shadow: MeshInstance3D; var body: MeshInstance3D
@@ -19,11 +19,12 @@ func on_spawn() -> void:
 	dead = false
 	visible = true
 	if op != p.op: _model(p.op)
+	model.visible = not p.net_hidden
 	pos = p.global_position; from = pos; last = pos; yaw = p.yaw; one = ""; rel_t = 0.0; fade = 1.0; mat.set_shader_parameter("fade", 1.0); rig.active = true; _play("idle", 0.0)
 	if gun: gun.visible = true
 func on_death(dir: Vector3, vel: Vector3, wid: String) -> void:
 	dead = true; dead_t = 0.0; near_f = 0.0 if own else 1.0; mat.set_shader_parameter("fade", near_f); if own: body.visible = true
-	pos = p.global_position; yaw = p.yaw; global_position = pos; rotation.y = yaw
+	pos = p.global_position; yaw = p.yaw; global_position = pos; rotation.y = yaw; model.visible = true
 	var back := dir.dot(-p.fwd()) > 0.0; ap.stop(); _play("death_b" if back and randf() < 0.5 else ("death_d" if back else "death_c"), 0.06, 1.35); rig.active = false; moving = Vector3(vel.x, 0, vel.z) * 0.35 + Vector3(dir.x, 0, dir.z) * (2.6 if wid in ["frag", "strike", "charge_s", "bomb", "longbow", "breacher"] else 0.9)
 	if gun: gun.visible = false; m.fx.drop_gun(gun.id, gun.global_transform, moving)
 	if chute: chute.queue_free(); chute = null
@@ -38,16 +39,24 @@ func on_event(n: String, d: Variant) -> void:
 		"windup": one = "throw"; one_t = 0.8
 		"mantle": one = "mantle"; one_t = d
 func fire() -> void: recoil = 1.0
+## enemies the server keeps to itself (NetSession._visible) are not here at all: no picture, no shadow, no steps. Whoever turns up again stands where he is at once
+func shown() -> bool: return visible and model.visible
+func _appear(on: bool) -> void:
+	model.visible = on; if chute: chute.visible = on
+	if on: pos = p.global_position; from = pos; last = pos; yaw = p.yaw; moving = Vector3(p.vel.x, 0, p.vel.z); one = ""; one_t = 0.0; rel_t = 0.0; vis_t = 1.0; step_d = -moving.length()
 ## the local player only leaves a shadow behind unless the camera is outside the body
 func ghost(on: bool) -> void:
 	body.visible = not on; if gun: gun.visible = not on
 	if chute: chute.visible = not on
-func muzzle() -> Vector3: return gun.global_transform * gun.muzzle if gun and visible else p.eye_pos() + p.aim_dir() * 0.6 - Vector3(0, 0.12, 0)
+func muzzle() -> Vector3: return gun.global_transform * gun.muzzle if gun and shown() else p.eye_pos() + p.aim_dir() * 0.6 - Vector3(0, 0.12, 0)
 func _play(n: String, bl := 0.16, sp := 1.0) -> void:
 	if cur != n: cur = n; ap.play(n, bl, sp)
 	else: ap.speed_scale = 1.0; ap.play(n, -1, sp)
 func _process(dt: float) -> void:
-	if p == null or not visible: return
+	if not visible or p == null and not dead: return
+	if not own and not dead:
+		if model.visible == p.net_hidden: _appear(not p.net_hidden)
+		if p.net_hidden: return
 	if own and not dead:
 		tpp = p.freefall or p.chute; ghost(not tpp); if not tpp and Settings.shadow()[0] == 0: global_position = p.global_position; pos = global_position; yaw = p.yaw; rotation.y = yaw; _weapon(); return
 	var cam := get_viewport().get_camera_3d(); if cam == null: return

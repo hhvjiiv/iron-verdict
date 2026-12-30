@@ -10,7 +10,7 @@ func _process(dt: float) -> void:
 	# --fixed-fps runs only: drawing is skipped between captures, remove this if GPU particles are ever added
 	if Game.args.has("fast") or Game.args.has("nr"): RenderingServer.render_loop_enabled = times.size() > 0 and t > times[0] - 0.12
 	var m := Game.match_; if Game.args.has("match") and (m == null or m.state == "warmup" and not Game.args.has("warm")): return
-	t += dt; fr += 1; ms += dt; worst = maxf(worst, dt)
+	t += dt; fr += 1; ms += dt; worst = maxf(worst, dt); if m and Game.args.has("trace"): _trace(m, dt)
 	while acts.size() and t >= acts[0][0]: _act(acts.pop_front()[1])
 	if lg:
 		lt += dt; if lt > float(Game.args.get("log", "5")):
@@ -21,6 +21,14 @@ func _process(dt: float) -> void:
 	if quit_at > 0.0 and t > quit_at:
 		if m: print("RESULT ", m.mode.score, " ", m.pawns.values().map(func(p: Pawn) -> String: return "%s %d/%d" % [p.pname, p.kills, p.deaths]))
 		get_tree().quit()
+## trace=1: where everybody is, 20 times a second. Printed by a server and by a player's game, tools/tracecheck.gd compares the two
+var tt := 0.0
+func _trace(m: Match, dt: float) -> void:
+	tt += dt; if tt < 0.045: return
+	tt = 0.0; var o := PackedStringArray()
+	for p in m.pawns.values(): var v: PawnView = m.views.get(p.id); o.append("%d,%d,%d,%d,%.2f,%.2f,%.2f,%.2f,%.1f" % [p.id, p.team, int(p.alive), int(v != null and v.visible and v.model.visible and not v.dead), p.global_position.x, p.global_position.y, p.global_position.z, p.eye, Vector2(p.vel.x, p.vel.z).length()])
+	if m.authority: print("TRS %.3f %s" % [m.time, ";".join(o)])
+	elif m.me and m.player: var c := m.player.cam; var e := c.global_position; var f := -c.global_basis.z; print("TRC %.3f %d,%d,%.2f,%.2f,%.2f,%.3f,%.3f,%.3f,%.1f %s" % [m.time - m.net.delay, m.me.id, int(m.me.alive), e.x, e.y, e.z, f.x, f.y, f.z, c.fov, ";".join(o)])
 func _physics_process(_d: float) -> void:
 	var m := Game.match_; if not Game.args.has("dbg") or m == null or m.tick % 300 != 0: return
 	print("shots ", m.pawns.values().map(func(p: Pawn) -> String: return "%d/%d m%d r%.1f c%.2f a%.1f sw%.1f th%.1f" % [p.shots, p.shots_hit, p.gun().get("mag", -1), p.rel_t, p.fire_cd, p.ads, p.swap_t, p.throw_t]))

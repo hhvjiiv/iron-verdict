@@ -18,7 +18,7 @@ var tick := 0
 var state := "warmup"        # warmup live end
 var state_t := 0.0
 var fx: Fx
-var views := {}
+var views := {}; var bodies: Array[PawnView] = []       # pawn id -> figure. bodies: the fallen whose owner is back already, and faded ones that wait to be used again
 var nades := {}
 var nade_id := 1
 var smokes: Array = []       # [pos, radius, until]
@@ -63,11 +63,29 @@ func add_pawn(d: Dictionary) -> Pawn:
 	elif not dedicated: var v := PawnView.new(); add_child(v); v.setup(self, p); views[p.id] = v
 	if net and authority: net.broadcast(["join", _pub(p)])
 	return p
+## a body stays where it fell until it has faded, even if its owner is back sooner: he gets another figure. Faded ones are used again, so a match makes only a handful
+const BODIES := 8
+func _lie(v: PawnView) -> void: v.p = null; bodies.append(v)
+func _figure(p: Pawn) -> void:
+	var v: PawnView = views[p.id]; if v.own or not v.dead or not v.visible: return
+	var n: PawnView = null; var i := 0
+	while i < bodies.size() and (bodies[i].visible or bodies[i].op != p.op): i += 1
+	if i < bodies.size(): n = bodies[i]; bodies.remove_at(i); n.p = p
+	elif bodies.size() < BODIES: n = _spare(p)
+	else: return
+	_lie(v); views[p.id] = n
+func _spare(p: Pawn) -> PawnView: var n := PawnView.new(); add_child(n); n.setup(self, p); return n
+## one figure of each kind in reserve, made while the match loads instead of in the middle of a fight
+func reserve() -> void:
+	var have := {}; for v: PawnView in views.values(): if not v.own and not have.has(v.op): have[v.op] = true; _lie(_spare(v.p))
 func _pub(p: Pawn) -> Dictionary: return {"id": p.id, "team": p.team, "name": p.pname, "op": p.op, "bot": p.bot, "loadout": p.loadout, "kills": p.kills, "deaths": p.deaths, "score": p.score}
 func remove_pawn(id: int) -> void:
 	if not pawns.has(id): return
 	pawns[id].queue_free(); pawns.erase(id); bots.erase(id)
-	if views.has(id): views[id].queue_free(); views.erase(id)
+	if views.has(id):
+		var v: PawnView = views[id]; views.erase(id)
+		if v.dead and v.visible and not v.own: _lie(v)
+		else: v.queue_free()
 	if net and authority: net.broadcast(["leave", id])
 func enemies(a: Pawn, b: Pawn) -> bool: return a != b and (mode.info.teams == 0 or a.team != b.team)
 func team_count(t: int) -> int:
@@ -133,12 +151,13 @@ func _on_ev(n: String, a: Array) -> void:
 		"spawn":
 			var p: Pawn = pawns.get(a[0]); if p == null: return
 			if not authority or p.local: pass
-			if not authority: p.spawn(a[1], a[2], a[3], time)
-			if views.has(p.id): views[p.id].on_spawn()
+			if not authority: p.spawn(a[1], a[2], a[3], time); p.net_hidden = not p.local # until the server says where he is
+			if views.has(p.id): _figure(p); views[p.id].on_spawn()
 			if p.local and player: player.on_spawn()
 		"kill":
 			var v: Pawn = pawns.get(a[0]); var k: Pawn = pawns.get(a[1]); if v == null: return
-			if not authority: v.alive = false; v.hp = 0.0; v.deaths += 1; v.collision_layer = 0; if k and k != v: k.kills += 1; k.streak += 1
+			if not authority and not v.local and a.size() > 8 and (v.net_hidden or v.global_position.distance_to(a[7]) > 2.5): v.global_position = a[7]; v.yaw = a[8]
+			if not authority: v.net_hidden = false; v.alive = false; v.hp = 0.0; v.deaths += 1; v.collision_layer = 0; if k and k != v: k.kills += 1; k.streak += 1
 			v.streak = 0; feed.append([time, a]); if feed.size() > 6: feed.pop_front()
 			if views.has(v.id): views[v.id].on_death(a[4], a[5], a[2])
 			if v.local and player: player.on_death(k, a[2])
@@ -164,7 +183,7 @@ func _on_fired(p: Pawn, shot: int) -> void:
 	if not s.sup: pings[p.id] = time
 	if authority and mode: mode.on_shot(p)
 	if authority:
-		var a := [p.id, s.id, hits]; if net: net.broadcast(["ev", "shot", a], -p.id)
+		var a := [p.id, s.id, hits, o]; if net: net.broadcast(["ev", "shot", a], -p.id)
 		_on_ev("shot", a)
 	elif p.local: _shot_fx([p.id, s.id, hits])
 
@@ -174,7 +193,7 @@ func _trace(p: Pawn, o: Vector3, d: Vector3, s: Dictionary, at: Dictionary) -> A
 	for step in 4:
 		_q.from = from; _q.to = from + d * left; _q.collision_mask = 1 | 2; _q.hit_back_faces = false; var w := space.intersect_ray(_q); var wd := left if w.is_empty() else from.distance_to(w.position); var best := wd; var bp: Pawn = null; var zone := 0
 		for v in pawns.values():
-			if not v.alive or v == p or skip.has(v.id) or not enemies(p, v): continue
+			if not v.alive or v.net_hidden or v == p or skip.has(v.id) or not enemies(p, v): continue
 			var h: Array = v.ray(from, d, best, at.get(v.id, {})); if not h.is_empty(): best = h[0]; bp = v; zone = h[1]
 		if bp:
 			var hp := from + d * best; out.append([hp, -d, "flesh", bp.id]); skip[bp.id] = true
@@ -197,8 +216,9 @@ func _trace(p: Pawn, o: Vector3, d: Vector3, s: Dictionary, at: Dictionary) -> A
 
 func _shot_fx(a: Array) -> void:
 	var p: Pawn = pawns.get(a[0]); if p == null or fx == null: return
-	var mz: Vector3
+	var mz: Vector3; if not authority and not p.stats().get("sup", false): pings[p.id] = time
 	if p.local and player: mz = player.muzzle()
+	elif p.net_hidden and a.size() > 3: mz = a[3]
 	elif views.has(p.id): mz = views[p.id].muzzle()
 	else: mz = p.eye_pos()
 	fx.shot(p, a[1], mz, a[2])
@@ -232,7 +252,7 @@ func hurt(v: Pawn, by: Pawn, amount: float, zone: int, wid: String, from: Vector
 	v.hp -= amount; v.hurt_t = v.clock
 	if by and by != v: v.dmg_from[by.id] = v.dmg_from.get(by.id, 0.0) + amount; if zone == 0: by.heads += 1 if v.hp <= 0.0 else 0
 	emit_ev("hurt", [v.id, by.id if by else 0, amount, zone, maxf(0.0, v.hp), from, arm], v.id if not v.bot else NOBODY)
-	if by and by != v: emit_ev("hit", [v.id, amount, zone, v.hp <= 0.0, arm > 0.5], by.id if not by.bot else NOBODY)
+	if by and by != v: emit_ev("hit", [v.id, amount, zone, v.hp <= 0.0, arm > 0.5, v.global_position], by.id if not by.bot else NOBODY)
 	if bots.has(v.id): bots[v.id].on_hurt(by, from)
 	if v.hp <= 0.0: kill(v, by, wid, zone == 0, from)
 
@@ -247,7 +267,7 @@ func kill(v: Pawn, by: Pawn, wid: String, head: bool, from := Vector3.ZERO) -> v
 		if by.has("scavenger"): for g in by.guns: g.res = mini(int(g.st.res), int(g.res) + int(g.st.mag))
 		if by.has("quickfix"): by.hurt_t = -99.0; by.hp = minf(100.0, by.hp + 25.0)
 		_streak(by)
-	emit_ev("kill", [v.id, by.id if by else 0, wid, head, dir, v.vel, as_id])
+	emit_ev("kill", [v.id, by.id if by else 0, wid, head, dir, v.vel, as_id, v.global_position, v.yaw])
 	if by and by != v and not first_blood: first_blood = true; emit_ev("medal", [by.id, "first"])
 	mode.on_kill(v, by, wid)
 
@@ -292,7 +312,7 @@ func _throw(p: Pawn, k: String) -> void:
 	var n := {"id": nade_id, "kind": k, "p": o, "v": v, "owner": p.id, "t": float(e.fuse), "rest": false, "stuck": 0}; nade_id += 1; nades[n.id] = n; emit_ev("nade", [n.id, k, o, v, p.id, n.t])
 
 func _nade_step(n: Dictionary, dt: float) -> void:
-	if n.stuck and pawns.has(n.stuck): n.p = pawns[n.stuck].global_position + Vector3(0, 1.1, 0)
+	if n.stuck and pawns.has(n.stuck) and not pawns[n.stuck].net_hidden: n.p = pawns[n.stuck].global_position + Vector3(0, 1.1, 0)
 	if n.rest or n.stuck: return
 	var v: Vector3 = n.v; v.y -= (12.5 if n.kind != "knife" else 6.0) * dt; var to: Vector3 = n.p + v * dt; _q.from = n.p; _q.to = to + v.normalized() * 0.05; _q.collision_mask = 1 | 2; var h := space.intersect_ray(_q)
 	if h.is_empty(): n.p = to
