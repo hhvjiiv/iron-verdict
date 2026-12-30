@@ -284,6 +284,14 @@ def canister(n, band):
     w.cy(48, 72, 12, 'steel', 0, 0, 16, 1); w.la([(70, 14), (80, 14), (82, 8)], 'steel', 0, 0, 16, .8); w.ex([(82, 6, 2), (82, 24, 5), (52, 38, 10), (-20, 40, 6), (-20, 36, 3), (50, 33, 8), (74, 20, 4), (74, 6, 2)], 12, 'steel', bevel=1); w.finish(res=512)
 def flash(): canister('flash', 'white')
 def smoke(): canister('smoke', 'accent')
+def stim():
+    """auto injector, needle toward +X, button at the back"""
+    w = W('stim'); w.la([(-60, 9.5), (-57, 11.4), (-20, 11.4), (-17, 10.6), (17, 10.6), (20, 11.4), (44, 11.4), (50, 8.6)], 'poly', 0, 0, 24, 1); w.la([(-15, 10.9), (15, 10.9)], 'tritium', 0, 0, 24, .3); w.la([(24, 11.8), (30, 11.8)], 'accent', 0, 0, 24, .3); w.la([(34, 11.8), (37, 11.8)], 'accent', 0, 0, 24, .3)
+    for i in range(6): w.la([(-54 + i * 6, 12), (-51 + i * 6, 12)], 'grip', 0, 0, 24, .5)
+    w.la([(-70, 6.4), (-68, 7.6), (-59, 7.6)], 'red', 0, 0, 20, .8); w.la([(49, 7.2), (58, 6), (62, 3.4)], 'white', 0, 0, 20, .8); w.cy(61, 76, .9, 'bright', 0, 0, 8, 0); w.finish(res=512)
+def shell():
+    """12 gauge shell, crimp toward +X"""
+    w = W('shell'); w.la([(-20, 10), (31, 10), (33.5, 8.6)], 'red', 0, 0, 24, .8); w.la([(-34, 10.3), (-17, 10.3), (-16.4, 10)], 'brass', 0, 0, 24, .5); w.la([(-36, 11), (-34, 11)], 'brass', 0, 0, 24, .4); w.cy(-36.4, -36, 3, 'steel', 0, 0, 12, .1); w.finish(res=512)
 def charge():
     """demolition charge for search and destroy"""
     w = W('charge'); w.bx(-130, 130, -60, 60, 70, 'poly', bevel=6, r=12, seg=3); w.bx(-122, 122, -52, 52, 76, 'alu', bevel=3, r=8); w.bx(-96, 20, -6, 40, 6, 'bore', 39, 1, 4); w.bx(-90, 14, 0, 34, 2, 'tritium', 42, .2, 2)
@@ -308,7 +316,7 @@ def m_comp(): w = W('m_comp'); w.la([(-4, 12), (0, 15), (56, 15), (60, 13)], 'st
 def g_vert(): w = W('g_vert'); w.bx(-20, 20, -8, 0, 27, 'poly', bevel=2, r=2); w.loft([(0, -4, 17, 13.4, 0, 2.6), (0, -22, 15, 14, 0, 2.4), (1, -60, 14.6, 14, 0, 2.3), (1, -92, 16, 14.8, 0, 2.4), (1, -98, 14, 13, 0, 2.4)], 'poly', 20); [w.loft([(0.6, -28 - i * 11, 15.4, 14.8, 0, 2.4), (.6, -32 - i * 11, 15.4, 14.8, 0, 2.4)], 'grip', 20) for i in range(6)]; w.finish(res=512)
 def g_angled(): w = W('g_angled'); w.bx(-50, 50, -8, 0, 27, 'poly', bevel=2, r=2); w.ex([(-48, -7, 2), (50, -7, 2), (44, -18, 6), (4, -34, 10), (-34, -46, 8), (-48, -40, 6)], 27, 'poly', bevel=4, seg=3); [w.ex([(-30 + i * 15, -44 + i * 7.4, 1), (-24 + i * 15, -42 + i * 7.4, 1), (-24 + i * 15, -36 + i * 7.4, 1), (-30 + i * 15, -38 + i * 7.4, 1)], 28.4, 'grip', bevel=1) for i in range(4)]; w.finish(res=512)
 def l_laser(): w = W('l_laser'); w.bx(-32, 32, -9, 13, 20, 'poly', bevel=2.4, r=3); w.cy(31, 35, 5, 'bore', 5, 0, 16, .3); w.cy(34.6, 35.4, 3.2, 'red', 5, 0, 12, 0); w.cy(31, 34, 3.6, 'steel', -4, 0, 12, .4); w.bx(-26, -10, 12, 16, 10, 'grip', bevel=1.4, r=2); w.sock['muzzle'] = [36, 5]; w.finish(res=512)
-WEAPONS = ['raven', 'volk', 'talon', 'kestrel', 'viper', 'wasp', 'hornet', 'longbow', 'huntsman', 'sentinel', 'strelok', 'breacher', 'hammer', 'rampart', 'bulwark', 'warden', 'stinger', 'judge', 'blade', 'frag', 'flash', 'smoke', 'charge']
+WEAPONS = ['raven', 'volk', 'talon', 'kestrel', 'viper', 'wasp', 'hornet', 'longbow', 'huntsman', 'sentinel', 'strelok', 'breacher', 'hammer', 'rampart', 'bulwark', 'warden', 'stinger', 'judge', 'blade', 'frag', 'flash', 'smoke', 'charge', 'stim', 'shell']
 ATTACH = ['o_reddot', 'o_holo', 'o_acog', 'o_scope', 'o_marksman', 'm_suppressor', 'm_comp', 'g_vert', 'g_angled', 'l_laser']
 if __name__ == '__main__':
     names = [n for n in sys.argv[1:] if not n.startswith('-')]

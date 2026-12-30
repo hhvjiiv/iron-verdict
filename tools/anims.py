@@ -28,6 +28,13 @@ def mq(m): # matrix to quat
     if t > 0: s = math.sqrt(t + 1) * 2; return np.array([(m[2, 1] - m[1, 2]) / s, (m[0, 2] - m[2, 0]) / s, (m[1, 0] - m[0, 1]) / s, s / 4])
     i = int(np.argmax(np.diag(m))); j, k = (i + 1) % 3, (i + 2) % 3; s = math.sqrt(max(1e-12, 1 + m[i, i] - m[j, j] - m[k, k])) * 2; q = np.zeros(4); q[i] = s / 4; q[j] = (m[j, i] + m[i, j]) / s; q[k] = (m[k, i] + m[i, k]) / s; q[3] = (m[k, j] - m[j, k]) / s; return q
 def basis(x, y): x = nz(x); z = nz(np.cross(x, y)); return np.stack([x, np.cross(z, x), z], 1)
+BACK = {'salute': (3, 25, 14, 46)} # straight from the first frame to the second in so many frames, and back the same way after the last one: the original swings the arm out wide and ends with it stretched out
+def turn_back(D, a):
+    """D: tracks, a: entry of the animation; both are changed"""
+    p, q, n, k = BACK[a['name']]; s = np.linspace(0, 1, n + 1)[1:-1, None]; s = s * s * (3 - 2 * s)
+    for t in [t for t in D if t.startswith(a['name'] + '/')]:
+        x = D[t]; y = x[q] * (-1 if x.shape[1] == 4 and x[p] @ x[q] < 0 else 1); m = x[p] * (1 - s) + y * s; x = np.concatenate([x[:p + 1], nz(m) if x.shape[1] == 4 else m, x[q:k + 1]]).astype(np.float32); D[t] = np.concatenate([x, x[-2::-1]])
+    a.update(frames=len(D[t]), dur=(len(D[t]) - 1) / 30)
 def main():
     T = json.load(open(f'{WORK}/chr/vanguard.json'))['bones']; order = [b['name'] for b in T]; par = {b['name']: b['parent'] for b in T}; TH = {b['name']: np.array(b['head']) for b in T}; TT = {b['name']: np.array(b['tail']) for b in T}; F = np.array([-1., 1., -1.])
     out, info = {}, []; j0, b0 = glb(SRC + 'model.glb'); nd = j0['nodes']; names = {x['name']: i for i, x in enumerate(nd)}; p0 = {c: i for i, x in enumerate(nd) for c in x.get('children', [])}
@@ -82,5 +89,5 @@ def main():
                 if lo[q] @ lo[q - 1] < 0: lo[q] = -lo[q]
             out[f'{nm}/{b}'] = lo.astype(np.float32)
         pos = (GP[idx['pelvis']] - P0['pelvis']) * F * hip + TH['pelvis']; out[f'{nm}/pos'] = pos.astype(np.float32); info.append(dict(name=nm, loop=loop, frames=n, dur=float(dur), z=[float(pos[0, 2]), float(pos[-1, 2])], y=[float(pos[:, 1].min()), float(pos[:, 1].max())]))
-    save_dict(f'{WORK}/chr/anims.bin', out); json.dump(dict(anims=info, bones=order), open(f'{WORK}/chr/anims.json', 'w')); print(len(info), 'animations;', ' '.join(f"{i['name']}:{i['dur']:.1f}" for i in info))
+    [turn_back(out, a) for a in info if a['name'] in BACK]; save_dict(f'{WORK}/chr/anims.bin', out); json.dump(dict(anims=info, bones=order), open(f'{WORK}/chr/anims.json', 'w')); print(len(info), 'animations;', ' '.join(f"{i['name']}:{i['dur']:.1f}" for i in info))
 if __name__ == '__main__': main()

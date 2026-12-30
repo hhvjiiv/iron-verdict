@@ -7,11 +7,11 @@ The development project is never modified."""
 import sys, os, re, subprocess, shutil, glob, json, gzip, time
 import cv2
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); STAGE = os.environ.get('IV_STAGE', '/tmp/iron-verdict-stage'); GODOT = os.environ.get('GODOT', 'godot')
-# shrink factors per texture family: (albedo, normal)
+# shrink factors per texture family: (colour, relief). chr: soldiers, arm: the player's own arms, always in view
 PROFILE = {
-    'web': dict(mat=(2, 2), prop=(2, 2), wpn=2, chr=2, shared=2, sky=2048, rdo=2.0),
-    'apk': dict(mat=(4 / 3, 2), prop=(4 / 3, 2), wpn=1, chr=1, shared=1, sky=4096, rdo=1.5),
-    'server': dict(mat=(64, 64), prop=(64, 64), wpn=64, chr=64, shared=64, sky=64, rdo=4.0),
+    'web': dict(mat=(2, 2), prop=(2, 2), wpn=2, chr=(2, 8 / 3), arm=(1, 2), shared=2, sky=2048, rdo=2.0),
+    'apk': dict(mat=(4 / 3, 2), prop=(4 / 3, 2), wpn=1, chr=(1, 2), arm=(1, 1), shared=1, sky=4096, rdo=1.5),
+    'server': dict(mat=(64, 64), prop=(64, 64), wpn=64, chr=(64, 64), arm=(64, 64), shared=64, sky=64, rdo=4.0),
 }
 def run(c, **k): r = subprocess.run(c, capture_output=True, text=True, **k); return r.stdout + r.stderr
 def stage(t):
@@ -35,6 +35,11 @@ def stage(t):
             q = os.path.relpath(os.path.join(r, f), d)
             if q not in new and q != '.stage.json': os.remove(os.path.join(r, f))
     print(f'staged {len(new)} files, {len(changed)} changed', flush=True); return d, changed, new
+def licences():
+    """the texts that have to travel with the game, as one file: inside the app and next to the page"""
+    f = f'{ROOT}/game/licences.txt'; t = open(f'{ROOT}/docs/CREDITS.md').read() + ''.join(f'\n\n{"=" * 78}\n{os.path.basename(p)[:-4]}\n{"=" * 78}\n\n' + open(p).read() for p in sorted(glob.glob(f'{ROOT}/docs/licenses/*.txt')))
+    if not os.path.exists(f) or open(f).read() != t: open(f, 'w').write(t)
+    return f
 def shrink(p, k, cap=None):
     a = cv2.imread(p, cv2.IMREAD_UNCHANGED); h, w = a.shape[:2]
     if cap: k = max(1, w // cap)
@@ -56,7 +61,8 @@ def textures(d, P, changed):
     for g, k, r in (('weapons/tex/*.png', 'wpn', P['rdo']), ('actors/tex/*.png', 'chr', P['rdo']), ('world/tex/decals.png', 'shared', P['rdo']), ('world/tex/cutouts.png', 'shared', P['rdo'])):
         for p in glob.glob(f'{d}/{g}'):
             if os.path.basename(p) in ('white.png',) or not hit(p): continue
-            shrink(p, P[k]); compress(p, r)
+            f = os.path.basename(p); q = P['arm' if f.startswith('arms_') else k][not f.endswith('_c.png')] if k == 'chr' else P[k]
+            shrink(p, q); compress(p, r)
 def sdk():
     """Godot only needs apksigner and a place it recognises as an SDK for prebuilt template exports"""
     s = f'{STAGE}/sdk'; os.makedirs(f'{s}/platform-tools', exist_ok=True); os.makedirs(f'{s}/build-tools', exist_ok=True); os.makedirs(f'{s}/platforms/android-36', exist_ok=True); os.makedirs(f'{s}/cmdline-tools/latest/bin', exist_ok=True)
@@ -85,12 +91,12 @@ func _init() -> void:
 	quit()
 '''
 def main(t):
-    t0 = time.time(); d, changed, files = stage(t); textures(d, PROFILE[t], changed); json.dump(files, open(f'{d}/.stage.json', 'w')); addr = next((a[9:] for a in sys.argv if a.startswith('--server=')), '')
+    t0 = time.time(); licences(); d, changed, files = stage(t); textures(d, PROFILE[t], changed); json.dump(files, open(f'{d}/.stage.json', 'w')); addr = next((a[9:] for a in sys.argv if a.startswith('--server=')), '')
     if addr: q = f'{d}/project.godot'; s = open(q).read(); open(q, 'w').write(s.replace('config/service_url=""', f'config/service_url="{addr}"'))
     log = run([GODOT, '--headless', '--path', d, '--import']); err = [l for l in log.split('\n') if re.search(r'^(SCRIPT )?ERROR|Parse Error', l)]; print('import', len(err), 'errors', err[:4], f'{time.time() - t0:.0f}s', flush=True); out = f'{ROOT}/build/{t}'; shutil.rmtree(out, ignore_errors=True); os.makedirs(out, exist_ok=True)
     if t == 'web':
         print(run([GODOT, '--headless', '--path', d, '--export-release', 'Web', f'{out}/index.html'])[-300:]); open(f'{d}/pack_maps.gd', 'w').write(PACK); os.makedirs(f'{out}/maps', exist_ok=True); maps = [os.path.basename(m.rstrip('/')) for m in sorted(glob.glob(f'{d}/maps/*/'))]
-        print('\n'.join(l for l in run([GODOT, '--headless', '--path', d, '--script', 'res://pack_maps.gd', '--'] + [f'{m}={out}/maps/{m}.pck' for m in maps]).split('\n') if l.startswith('pack') or 'ERROR' in l)); os.remove(f'{d}/pack_maps.gd'); sys.path.insert(0, f'{HERE}/web'); import page; page.build(out, ROOT)
+        print('\n'.join(l for l in run([GODOT, '--headless', '--path', d, '--script', 'res://pack_maps.gd', '--'] + [f'{m}={out}/maps/{m}.pck' for m in maps]).split('\n') if l.startswith('pack') or 'ERROR' in l)); os.remove(f'{d}/pack_maps.gd'); sys.path.insert(0, f'{HERE}/web'); import page; page.build(out, ROOT); shutil.copyfile(licences(), f'{out}/licences.txt')
     elif t == 'apk': sdk(); ks = os.environ.get('IV_KEYSTORE', f'{ROOT}/build/debug.keystore'); env = {**os.environ, 'GODOT_ANDROID_KEYSTORE_RELEASE_PATH': ks, 'GODOT_ANDROID_KEYSTORE_RELEASE_USER': os.environ.get('IV_KEY_ALIAS', 'androiddebugkey'), 'GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD': os.environ.get('IV_KEY_PASS', 'android')}; print(run([GODOT, '--headless', '--path', d, '--export-release', 'Android', f'{out}/iron-verdict.apk'], env=env)[-900:])
     else: print(run([GODOT, '--headless', '--path', d, '--export-release', 'Server', f'{out}/iron-verdict-server.x86_64'])[-300:])
     for r, _, fs in os.walk(out):

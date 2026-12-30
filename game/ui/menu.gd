@@ -44,7 +44,7 @@ func map_tex(id: String) -> Texture2D:
 ## native text field for names and codes
 func ask(title: String, text: String, maxl: int, cb: Callable) -> void:
 	edit_cb = cb; if Settings.web and Settings.touch: typing = {"title": title, "text": text, "max": maxl, "code": title == "Room code", "caps": true}; modal = "edit"; return
-	edit = LineEdit.new(); edit.text = text; edit.max_length = maxl; edit.placeholder_text = title; edit.position = Vector2(size.x * 0.5 - 220, size.y * 0.30); edit.size = Vector2(440, 62); edit.alignment = HORIZONTAL_ALIGNMENT_CENTER; edit.add_theme_font_override("font", UI.font("cb")); edit.add_theme_font_size_override("font_size", 32); add_child(edit); edit.grab_focus(); edit.select_all(); edit_cb = cb; edit.text_submitted.connect(func(_s: String) -> void: _edit_done(true)); modal = "edit"
+	edit = LineEdit.new(); edit.z_index = 2; edit.text = text; edit.max_length = maxl; edit.placeholder_text = title; edit.position = Vector2(size.x * 0.5 - 220, size.y * 0.30); edit.size = Vector2(440, 62); edit.alignment = HORIZONTAL_ALIGNMENT_CENTER; edit.add_theme_font_override("font", UI.font("cb")); edit.add_theme_font_size_override("font_size", 32); add_child(edit); edit.grab_focus(); edit.select_all(); edit_cb = cb; edit.text_submitted.connect(func(_s: String) -> void: _edit_done(true)); modal = "edit"
 ## phone browsers open their own keyboard only in the instant of a touch, which a game cannot promise, so it brings its own
 var typing := {}
 const KEYS := ["1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"]
@@ -85,12 +85,14 @@ func ui() -> void:
 		"home": _home(body)
 		"modes": _modes(body)
 		_: if S.has(scr): S[scr].draw(self, body)
-	alpha = 1.0; if find_t >= 0.0: _finding()
+	alpha = 1.0; over(_above)
+func _above() -> void:
+	if find_t >= 0.0: _finding()
 	if pop.size(): _popup()
 	if typing.size(): _keyboard(); layer_ = ""
 	if edit:
 		rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.025, 0.03, 0.82))
-		layer_ = "edit"
+		box(Rect2(size.x * 0.5 - 256, size.y * 0.30 - 66, 512, 232), Color(0.08, 0.092, 0.105, 0.98), 14, Color(UI.ACC, 0.5)); layer_ = "edit"
 		tx(edit.placeholder_text.to_upper(), Vector2(size.x * 0.5, size.y * 0.30 - 18), 22, UI.DIM, "c", 1)
 		if btn("ed.ok", Rect2(size.x * 0.5 + 6, size.y * 0.30 + 80, 214, 54), "CONFIRM", true, "check"): _edit_done(true)
 		if edit and btn("ed.no", Rect2(size.x * 0.5 - 220, size.y * 0.30 + 80, 214, 54), "CANCEL"): _edit_done(false)

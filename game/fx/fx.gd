@@ -4,7 +4,7 @@ extends Node3D
 const PMAX := 420; const TMAX := 48; const HMAX := 110; const CMAX := 26; const LMAX := 16; const FMAX := 72
 const DUST := {"concrete": Color(.62, .60, .56), "sand": Color(.66, .52, .36), "dirt": Color(.36, .28, .20), "gravel": Color(.52, .47, .40), "metal": Color(.42, .42, .42), "wood": Color(.50, .38, .25), "snow": Color(.90, .92, .96), "tile": Color(.74, .72, .68), "asphalt": Color(.30, .30, .31), "fabric": Color(.55, .47, .34), "grass": Color(.30, .27, .16), "rock": Color(.55, .49, .42), "glass": Color(.7, .78, .8), "rubber": Color(.12, .12, .12)}
 const AMOUNT := [0.45, 0.75, 1.0, 1.25] ## share of particles per quality level
-var m: Match; var now := 0.0; var pm: MultiMesh; var pi := 0; var pmat: ShaderMaterial; var tm: MultiMesh; var ti := 0; var tmat: ShaderMaterial; var hm: MultiMesh; var hi := 0; var cm: MultiMesh; var cases: Array = []; var lights: Array = [null, null, null]; var guns: Array = []; var nade_nodes := {}; var smoke_t: Array = []; var emit_: Array = []; var quality := 1.0; var flash_q: Array = []; var air := {}; var lsm: MultiMesh; var ls_n := 0; var fm: MultiMesh; var fi := 0; var fb := PackedFloat32Array(); var f_on := false; var mkf: Callable
+var m: Match; var now := 0.0; var pm: MultiMesh; var pi := 0; var pmat: ShaderMaterial; var tm: MultiMesh; var ti := 0; var tmat: ShaderMaterial; var hm: MultiMesh; var hi := 0; var cm: MultiMesh; var cases: Array = []; var lights: Array = [null, null, null]; var guns: Array = []; var nade_nodes := {}; var smoke_t: Array = []; var emit_: Array = []; var quality := 1.0; var flash_q: Array = []; var air := {}; var lsm: MultiMesh; var ls_n := 0; var fm: MultiMesh; var fi := 0; var fb := PackedFloat32Array(); var f_on := false; var mkf: Callable; var ct: Contact
 func setup(mm: Match) -> void:
 	m = mm; quality = AMOUNT[Settings.gfx()]; var aabb := AABB(Vector3(-600, -100, -600), Vector3(1200, 500, 1200))
 	var mk := func(count: int, mesh: Mesh, mat: Material, col: bool) -> MultiMesh:
@@ -17,6 +17,7 @@ func setup(mm: Match) -> void:
 	for i in HMAX: hm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 	for i in CMAX: cm.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO)); cases.append(null)
 	for i in 3: _light(i, Vector3(0, -999, 0), Vector3.ZERO, 0.0)
+	ct = Contact.make(16); add_child(ct)
 ## type: 0-3 smoke, 4-6 fire, 7-9 star, 10-11 chip, 12 spark, 13 ring, 14 drop, 15 glow
 func puff(o: Vector3, v: Vector3, s0: float, s1: float, g: float, life: float, type: int, c: Color, delay := 0.0, stretch := 0.0) -> void:
 	pm.set_instance_transform(pi, Transform3D(Basis(Vector3(o.x, v.x, s0), Vector3(o.y, v.y, s1), Vector3(o.z, v.z, g)), Vector3(now + delay, life, type + stretch * 0.1))); pm.set_instance_color(pi, c); pi = (pi + 1) % PMAX
@@ -35,6 +36,14 @@ func footprint(p: Vector3, yaw: float, side: float) -> void:
 func _prints() -> void:
 	f_on = false
 	for i in FMAX: var a := 1.0 - (now - fb[i]) / 8.0; if a > -0.2: fm.set_instance_color(i, Color(1, 1, 1, maxf(0.0, a) * 0.75)); f_on = true
+## where soldiers touch the ground
+func _ground() -> void:
+	ct.begin(); var cam := get_viewport().get_camera_3d()
+	if cam: for v: PawnView in m.views.values():
+		if not v.visible or not v.body.visible or v.near_f < 0.3: continue
+		var d := cam.global_position.distance_to(v.pos) * cam.fov / 58.0; if d > 34.0 or (d > 3.0 and not cam.is_position_in_frustum(v.pos) and not cam.is_position_in_frustum(v.pos + Vector3(0, 1.2, 0))): continue
+		var o := v.sk.global_transform * v.rig.touching(2); var h := m.space.intersect_ray(PhysicsRayQueryParameters3D.create(o + Vector3(0, 0.3, 0), o - Vector3(0, 2.4, 0), 1)); if not h.is_empty(): ct.body(v.rig, h.position, h.normal, v.fade * (1.0 - smoothstep(24.0, 34.0, d)))
+	ct.finish()
 ## beams of every fitted laser, drawn from the emitter to whatever it touches
 func _lasers() -> void:
 	var n := 0; var cam := get_viewport().get_camera_3d(); if cam == null: return
@@ -110,7 +119,7 @@ func drop_gun(id: String, t: Transform3D, v: Vector3) -> void:
 	var g := GunModel.new(); add_child(g); g.build(id, {}, "", false, true); g.global_transform = t; guns.append({"n": g, "v": v + Vector3(0, 1.2, 0), "w": Vector3(randf_range(-3, 3), randf_range(-2, 2), randf_range(-4, 4)), "t": 0.0, "s": false}); if guns.size() > 8: guns[0].n.queue_free(); guns.pop_front()
 func _process(dt: float) -> void:
 	now += dt; if now > 900.0: now = 0.0
-	pmat.set_shader_parameter("now", now); tmat.set_shader_parameter("now", now); _lasers()
+	pmat.set_shader_parameter("now", now); tmat.set_shader_parameter("now", now); _lasers(); _ground()
 	if f_on and Engine.get_process_frames() % 4 == 0: _prints()
 	for i in 3:
 		var l: Variant = lights[i]; if l == null: continue

@@ -15,7 +15,7 @@ func preload_match(k: Dictionary) -> bool:
 		job.call(); while not st[0]: p = 0.55 * Packs.progress; await get_tree().process_frame
 		if not st[1]: return false
 		tip = TIPS.pick_random()
-	var L: Array = ["res://maps/%s/%s.scn" % [k.map, k.map], "res://actors/anims.res", "res://actors/models/arms.scn", "res://fx/atlas.png"]; for o in ["vanguard", "crimson", "spectre", "warlord", "recon"]: L.append("res://actors/models/%s.scn" % o)
+	var L: Array = ["res://maps/%s/%s.scn" % [k.map, k.map], "res://actors/anims.res", "res://actors/models/arms_%s.scn" % Outfit.OPERATORS.get(Profile.d.op, Outfit.OPERATORS["vanguard"]).model, "res://fx/atlas.png"]; for o in Outfit.OPERATORS.values(): L.append("res://actors/models/%s.scn" % o.model)
 	for w in DB.W: if ResourceLoader.exists("res://weapons/models/%s.scn" % w): L.append("res://weapons/models/%s.scn" % w)
 	var hold: Array = []; var threads := not OS.has_feature("web")
 	for i in L.size():

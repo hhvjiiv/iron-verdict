@@ -7,7 +7,7 @@ class Figure extends Node3D:
 	func dress(o: String, w: Dictionary) -> void:
 		if o != op:
 			op = o; if model: model.queue_free()
-			var f: String = Outfit.OPERATORS.get(o, Outfit.OPERATORS.vanguard).model; model = load("res://actors/models/%s.scn" % f).instantiate(); add_child(model); sk = model.get_node("Skeleton3D"); var b: MeshInstance3D = sk.get_node("Body"); mat = b.mesh.surface_get_material(0).duplicate(); Outfit.apply(mat, o); b.set_surface_override_material(0, mat); b.lod_bias = 6.0; mat.set_shader_parameter("team", Vector3(0.1, 0.45, 1.0)); mat.set_shader_parameter("fill", 0.62)
+			var f: String = Outfit.OPERATORS.get(o, Outfit.OPERATORS.vanguard).model; model = load("res://actors/models/%s.scn" % f).instantiate(); add_child(model); sk = model.get_node("Skeleton3D"); var b: MeshInstance3D = sk.get_node("Body"); mat = b.mesh.surface_get_material(0).duplicate(); b.set_surface_override_material(0, mat); b.lod_bias = 6.0; mat.set_shader_parameter("team", Vector3(0.1, 0.45, 1.0)); mat.set_shader_parameter("fill", 0.62)
 			ap = AnimationPlayer.new(); model.add_child(ap); ap.root_node = NodePath(".."); ap.add_animation_library("", load("res://actors/anims.res")); ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL; rig = BodyRig.new(); sk.add_child(rig); rig.setup(sk); rig.low = 1.0; ap.play("idle"); key = ""; gun = null
 			shadow = MeshInstance3D.new(); shadow.mesh = b.mesh; shadow.skin = b.skin; sk.add_child(shadow); shadow.skeleton = NodePath(".."); shadow.layers = 1 << 11; shadow.material_override = SunShadow.dyn_mat()
 		var k := str(w); if k != key and w.size():
@@ -23,10 +23,10 @@ class Figure extends Node3D:
 		act_t -= dt; if act_t <= 0.0 and ap.current_animation != "idle": ap.play("idle", 0.4); act_t = 9999.0
 		if ap.current_animation == "idle": rig.arms_w = lerpf(rig.arms_w, 1.0 if gun else 0.0, 1.0 - exp(-dt * 6.0)); rig.aim_w = lerpf(rig.aim_w, 0.55, 1.0 - exp(-dt * 6.0)); if gun: gun.visible = rig.arms_w > 0.6
 		ap.advance(dt)
-var map: GameMap; var cam: Camera3D; var me: Figure; var mates: Array = []; var gun: GunModel; var gun_key := ""; var view := "home"; var pos := Vector3.ZERO; var tgt := Vector3.ZERO; var fov := 40.0; var t := 0.0; var spin := 0.0; var spin_v := 0.0; var tilt := 0.0; var op_spin := 0.0; var sway := Vector2.ZERO; var gun_a := 0.0; var gun_x := 0.0; var shadow: SunShadow; var zoom := 1.0; var gun_len := 0.8; var dust: MultiMesh; var gun_c := Vector3.ZERO; var snap := true
+var map: GameMap; var cam: Camera3D; var me: Figure; var mates: Array = []; var gun: GunModel; var gun_key := ""; var view := "home"; var pos := Vector3.ZERO; var tgt := Vector3.ZERO; var fov := 40.0; var t := 0.0; var spin := 0.0; var spin_v := 0.0; var tilt := 0.0; var op_spin := 0.0; var sway := Vector2.ZERO; var gun_a := 0.0; var gun_x := 0.0; var shadow: SunShadow; var zoom := 1.0; var gun_len := 0.8; var dust: MultiMesh; var gun_c := Vector3.ZERO; var snap := true; var ct: Contact
 func _ready() -> void:
 	map = load("res://maps/lobby/lobby.scn").instantiate(); add_child(map); cam = Camera3D.new(); cam.near = 0.05; cam.far = 320.0; cam.cull_mask = 0xFFFFF & ~((1 << 10) | (1 << 11)); add_child(cam); cam.make_current(); me = Figure.new(); add_child(me); me.rotation.y = -PI * 0.5 + 0.16; var s: Array = Settings.shadow(); shadow = SunShadow.new(); add_child(shadow); shadow.setup(map.v3(map.info.sun_dir), s[0], s[1], 14.0, 1); map.glow(Settings.glow())
-	refresh(); _dust(); Sfx.ambience("industrial"); map.update_view(Vector3(3, 1.4, 0), 9.0)
+	ct = Contact.make(6); add_child(ct); refresh(); _dust(); Sfx.ambience("industrial"); map.update_view(Vector3(3, 1.4, 0), 9.0)
 func _dust() -> void:
 	## drifting motes in the door light, animated entirely in the vertex shader
 	var mi := MultiMeshInstance3D.new(); dust = MultiMesh.new(); dust.transform_format = MultiMesh.TRANSFORM_3D; var q := QuadMesh.new(); q.size = Vector2(0.012, 0.012); dust.mesh = q; dust.instance_count = 110; for i in 110: dust.set_instance_transform(i, Transform3D(Basis(), Vector3(randf_range(-7, 5), randf_range(0.1, 3.6), randf_range(-3.5, 3.5))))
@@ -58,6 +58,8 @@ func _process(dt: float) -> void:
 	# soft key light in front of the operator
 	RenderingServer.global_shader_parameter_set("iv_l0p", Vector4(2.9, 2.35, 2.1, 1.0 / 30.0)); RenderingServer.global_shader_parameter_set("iv_l0c", Vector3(2.7, 2.25, 1.75) if view != "gun" else Vector3.ZERO); RenderingServer.global_shader_parameter_set("iv_l1p", Vector4(2.2, 2.4, -2.6, 1.0 / 20.0)); RenderingServer.global_shader_parameter_set("iv_l1c", Vector3(0.5, 0.75, 1.1) if view != "gun" else Vector3(1.6, 1.7, 1.8))
 	me.visible = view != "gun"; for f in mates: f.visible = view != "gun"
+	ct.begin(); for f: Figure in [me] + mates: if f.visible and f.rig: ct.body(f.rig, f.global_position, Vector3.UP, 1.0)
+	ct.finish()
 	if view != "op" and view != "face": op_spin = lerpf(op_spin, 0.0, 1.0 - exp(-dt * 4.0))
 	if gun:
 		gun_a = minf(1.0, gun_a + dt * 2.6); var e := 1.0 - pow(1.0 - gun_a, 3.0); spin_v = lerpf(spin_v, 0.0, 1.0 - exp(-dt * 3.0)); spin += spin_v * dt * 0.4; var f := (Vector3(CAM.gun[1]) - Vector3(CAM.gun[0])).normalized(); var r := f.cross(Vector3.UP).normalized(); var dist := maxf(0.72, gun_len * 1.62); var at: Vector3 = Vector3(CAM.gun[0]) + f * dist - r * dist * 0.055 + Vector3(0, dist * 0.02, 0); var b := Basis(r, tilt) * Basis(Vector3.UP, atan2(-r.x, -r.z) + spin + sin(t * 0.5) * 0.05 + (1.0 - e) * 0.9); gun.visible = view == "gun"; gun.global_transform = Transform3D(b, at + Vector3(0, (1.0 - e) * -0.12 + sin(t * 0.8) * 0.004, 0) - b * gun_c)

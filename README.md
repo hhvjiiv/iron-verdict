@@ -41,7 +41,7 @@ Requirements: Godot 4.8 with export templates, Python 3 with `opencv-python` and
 
 Only needed to change maps, props, weapons or characters, the results are already in `game/`. They want Python with `numpy`, `scipy`, `opencv-python`, `meshoptimizer`, `xatlas` and Blender's `bpy` module, plus `g++` and Embree 4 for three small helpers that compile themselves on first use.
 
-Scans and skies are fetched from Poly Haven the first time a tool needs them and kept in `.cache/`, which can be deleted. Animations, the base body, recorded sounds and the voice model have to be downloaded by hand; the tool that needs one says what to put where.
+Scans and skies are fetched from Poly Haven the first time a tool needs them and kept in `.cache/`, which can be deleted. Animations, the soldier models, recorded sounds and the voice model have to be downloaded by hand; the tool that needs one says what to put where.
 
 ## Controls
 
@@ -79,6 +79,7 @@ A browser on an iPhone hands every graphics call to another process, so the numb
 - A map is one Python file in `tools/maps/`. `python3 tools/maps/kasir.py` rebuilds geometry and bakes its lighting; then run `godot --headless --path game --import` and `godot --headless --path game --script res://tools/build_map.gd -- kasir`
 - After changing a map, `python3 tools/passages.py kasir > /tmp/p.json` followed by `godot --headless --path game --script res://tools/passcheck.gd -- /tmp/p.json` walks a player through every doorway and staircase, and `--script res://tools/navcheck.gd -- kasir` lists areas bots cannot reach. Doorways with a step up, such as the tram, are reported although they work. `tools/minimap.py` and `tools/menuart.py` refresh the minimap and menu pictures
 - To add a scanned prop, list its Poly Haven name in `tools/props.py` and place it with `K.prop('name', (x, y, z), yaw)` in a map. Thin, boxy or wiry things look better as low poly stand-ins with the scan baked on: describe their shape in `tools/propbake.py`
-- After changing a soldier with `tools/soldier.py` and `tools/build_actors.gd`, run `tools/lite_bodies.gd` for the compact meshes used at a distance and for shadows
+- The soldiers come from Microsoft Rocketbox avatars: `tools/uniform.py` paints them, `python3 tools/avatar.py vanguard arms_vanguard` builds the soldier and his first person arms, `tools/build_actors.gd` brings them into the game. Run `tools/lite_bodies.gd` afterwards for the compact meshes used at a distance and for shadows
+- After changing the shape of a weapon, run `game/tools/dump_guns.gd` and then `python3 tools/grips.py raven` so that both hands close around it again
 - Command line switches for quick tests, after `--`: `match=tdm map=kasir diff=hardened`, `auto` lets a bot play for you, `gfx=0..3` forces a quality level
 - `godot --headless --path game --fixed-fps 60 -- match=tdm map=kasir soak=play len=120` runs a bot match at full speed and reports stuck bots and balance; `soak=chaos` sends pawns climbing everywhere to find ways out of a map

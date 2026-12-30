@@ -1,6 +1,6 @@
 # Credits and licences
 
-Code, maps, weapons, vehicles, uniforms, interface, icons, visual effects and music were made for this project.
+Code, maps, weapons, vehicles, uniform colours and insignia, interface, icons, visual effects and music were made for this project.
 
 ## Shipped with the game
 
@@ -8,7 +8,7 @@ Code, maps, weapons, vehicles, uniforms, interface, icons, visual effects and mu
 |---|---|---|
 | Engine | [Godot Engine](https://godotengine.org) 4.8 and its [third-party components](licenses/Godot-COPYRIGHT.txt) | [MIT](licenses/Godot-LICENSE.txt) |
 | Surface scans, props, skies | [Poly Haven](https://polyhaven.com) | CC0 |
-| Body and head base mesh | [MakeHuman](https://www.makehumancommunity.org) base mesh | CC0 |
+| Soldier models | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox) avatars, repainted, all insignia replaced, rigged anew | [MIT](licenses/Microsoft-Rocketbox-LICENSE.txt), Copyright (c) 2020 Microsoft |
 | Character motion | [Mesh2Motion](https://github.com/scottpetrovic/mesh2motion-app) animation library, retargeted | CC0 |
 | Part of the sound effects | [OpenGameArt](https://opengameart.org), listed below | CC0 |
 | Voices | Synthesised with [Kokoro](https://github.com/thewh1teagle/kokoro-onnx) | Apache 2.0 (model) |

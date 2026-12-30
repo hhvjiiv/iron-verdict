@@ -139,6 +139,7 @@ func _alive(me: Pawn, dt: float) -> void:
 	if scoped: breath += dt; var st := 0.35 if me.stance == Pawn.PRONE else (0.6 if me.stance == Pawn.CROUCH else 1.0); scope_sway = Vector2(sin(breath * 0.9) * 0.10 + sin(breath * 2.1) * 0.03, cos(breath * 1.2) * 0.08) * st * (1.0 + hv * 0.3)
 	else: scope_sway = scope_sway.lerp(Vector2.ZERO, dt * 8.0)
 	cam.global_position = pos + Vector3(0, me.eye + bob, 0); cam.rotation = Vector3(pitch + deg_to_rad(punch.x + sh.x + scope_sway.y), yaw + deg_to_rad(punch.y + sh.y + scope_sway.x), deg_to_rad(roll + punch.z + sh.z))
+	vm.idle_bolt = 1.0 if int(me.gun().get("mag", 1)) <= 0 and s.get("anim", "") in ["ar", "smg", "bullpup", "drum", "pistol"] else 0.0 # stays open on an empty magazine
 	vm.update(dt, {"ads": me.ads, "sprint": 1.0 if me.sprinting else 0.0, "crouch": 1.0 if me.stance != Pawn.STAND else 0.0, "speed": hv, "floor": me.floor_, "time": in_t})
 	if me.floor_ and hv > 0.9 and me.sliding <= 0.0: step_d += hv * dt; if step_d > (2.05 if me.sprinting else 1.65): step_d = 0.0; Sfx.step(pos, me.surf, (-15.0 if not me.sprinting else -10.0) + (-9.0 if me.stance != Pawn.STAND else 0.0) + (-8.0 if me.has("deadsilence") else 0.0), true); if me.sprinting: Sfx.ui("step/cloth_%d" % (randi() % 3), -16.0)
 	if me.hp < 42.0: low_t -= dt; if low_t <= 0.0: low_t = 0.95; Sfx.ui("ui/heart", linear_to_db(clampf((42.0 - me.hp) / 34.0, 0.1, 1.0)))
@@ -183,7 +184,7 @@ func on_event(n: String, d: Variant) -> void:
 	match n:
 		"equip": _equip()
 		"holster": vm.stop(); Sfx.ui("mech/handle_2", -10.0)
-		"reload": vm.play({"ar": "ar", "smg": "ar", "bullpup": "ar", "drum": "ar", "ak": "ak", "drumak": "ak", "pistol": "pistol", "belt": "belt", "topmag": "topmag", "bolt": "ar"}.get(anim, "ar") + ("_e" if empty and not anim in ["belt", "topmag"] else ""), d); if randf() < 0.5: Sfx.squad(0, "reload", cam.global_position, true)
+		"reload": vm.play({"ar": "ar", "smg": "ar", "bullpup": "ar", "drum": "ar", "ak": "ak", "drumak": "ak", "pistol": "pistol", "belt": "belt", "topmag": "topmag", "bolt": "bolt" if empty else "ar"}.get(anim, "ar") + ("_e" if empty and not anim in ["belt", "topmag"] else ""), d); if randf() < 0.5: Sfx.squad(0, "reload", cam.global_position, true)
 		"shell": vm.play("shell", d)
 		"reload_stop": vm.stop()
 		"reload_done": pass

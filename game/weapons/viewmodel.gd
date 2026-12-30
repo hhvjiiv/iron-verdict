@@ -40,15 +40,21 @@ var pump_after := 0.0
 var scoped_hide := false
 var T_pocket := Vector3(-0.10, -0.46, 0.12)
 
-func _ready() -> void:
-	arms = (load("res://actors/models/arms.scn") as PackedScene).instantiate(); add_child(arms); sk = arms.get_node("Skeleton3D"); var mi: MeshInstance3D = sk.get_node("Body"); arm_mat = mi.mesh.surface_get_material(0).duplicate(); arm_mat.set_shader_parameter("vm", 1.0); mi.set_surface_override_material(0, arm_mat); mi.layers = 2; mi.extra_cull_margin = 8.0; mi.lod_bias = [0.4, 0.8, 8.0, 8.0][Settings.gfx()]
-	rig_r = ArmRig.new().setup(sk, "r"); rig_l = ArmRig.new().setup(sk, "l"); arms.position = Vector3(0, -1.60, 0.02)
+var arms_of := ""
+func set_operator(op: String) -> void:
+	if arms_of == op: return
+	arms_of = op; if arms: arms.queue_free()
+	arms = (load("res://actors/models/arms_%s.scn" % Outfit.OPERATORS.get(op, Outfit.OPERATORS["vanguard"]).model) as PackedScene).instantiate(); add_child(arms); sk = arms.get_node("Skeleton3D"); var mi: MeshInstance3D = sk.get_node("Body"); arm_mat = mi.mesh.surface_get_material(0).duplicate(); arm_mat.set_shader_parameter("vm", 1.0); mi.set_surface_override_material(0, arm_mat); mi.layers = 2; mi.extra_cull_margin = 8.0; mi.lod_bias = [0.4, 0.8, 8.0, 8.0][Settings.gfx()]
+	rig_r = ArmRig.new().setup(sk, "r"); rig_l = ArmRig.new().setup(sk, "l"); arms.position = Vector3(0, -1.62, 0.02)
 
-func set_operator(op: String) -> void: Outfit.apply(arm_mat, op)
-
+var built := ""
 func equip(id: String, att: Dictionary, camo: String, s: Dictionary) -> void:
-	if gun: gun.queue_free()
-	arm_mat.set_shader_parameter("peep", Vector4.ZERO); gun = GunModel.new(); add_child(gun); gun.build(id, att, camo, true); wid = id; stats = s; cls = DB.W.get(id, {}).get("c", "MEL"); draw_t = 0.0; act = "draw"; act_t = 0.0; act_len = 0.42 if cls == "PST" else 0.55; act_ev = 0; idle_bolt = 0.0; _hold("")
+	if arms == null: set_operator("vanguard")
+	var k := "%s|%s|%s" % [id, att, camo]
+	if gun and k == built: gun.reset_parts()
+	else: built = k; if gun: gun.queue_free(); gun = null
+	if gun == null: arm_mat.set_shader_parameter("peep", Vector4.ZERO); gun = GunModel.new(); add_child(gun); gun.build(id, att, camo, true)
+	wid = id; stats = s; cls = DB.W.get(id, {}).get("c", "MEL"); draw_t = 0.0; act = "draw"; act_t = 0.0; act_len = 0.42 if cls == "PST" else 0.55; act_ev = 0; idle_bolt = 0.0; _hold("")
 
 func play(a: String, length: float) -> void:
 	act = a; act_t = 0.0; act_len = maxf(0.05, length); act_ev = 0
@@ -61,11 +67,8 @@ func _hold(k: String) -> void:
 	if held_id == k: return
 	held_id = k; if held: held.queue_free(); held = null
 	if k == "": return
-	if k == "shell": held = MeshInstance3D.new(); var c := CylinderMesh.new(); c.top_radius = 0.0092; c.bottom_radius = 0.0092; c.height = 0.058; c.radial_segments = 12; (held as MeshInstance3D).mesh = c; var m: ShaderMaterial = gun.mats[0].duplicate(); m.set_shader_parameter("camo", -1.0); (held as MeshInstance3D).material_override = m
-	else:
-		held = GunModel.scene({"charge_s": "charge", "knife": "blade", "stim": "flash"}.get(k, k)).instantiate()
-		for q in held.get_children(): var m2: ShaderMaterial = q.mesh.surface_get_material(0).duplicate(); m2.set_shader_parameter("vm", 1.0); q.set_surface_override_material(0, m2); q.layers = 2; q.extra_cull_margin = 4.0
-		if k == "charge_s": held.scale = Vector3.ONE * 0.42
+	held = GunModel.scene(_item()).instantiate()
+	for q in held.get_children(): var m2: ShaderMaterial = q.mesh.surface_get_material(0).duplicate(); m2.set_shader_parameter("vm", 1.0); q.set_surface_override_material(0, m2); q.layers = 2; q.extra_cull_margin = 4.0
 	add_child(held)
 
 func fire_kick(s: Dictionary) -> void:
@@ -77,46 +80,65 @@ func add_look(dx: float, dy: float) -> void: _look += Vector2(dx, dy)
 var _look := Vector2.ZERO
 
 func _fr(f: Vector3, l: Vector3) -> Quaternion: return ArmRig.frame(f, l).get_rotation_quaternion()
+func _held(h: Array) -> Array: return [h[0], _fr(h[1], h[2])]
+## one of the calculated holds of the left hand on this weapon, moved by o: m magazine, b bolt catch, s slide, t what sits on top
+func _part(k: String, o := Vector3.ZERO) -> Array: var h := ArmRig.fit(wid, k, rig_l.palm); return _held([h[0] + o, h[1], h[2]])
+## thumb and first finger meet at p
+const PINCH := Vector3(1.012, 0.366, 0.683) # along the fingers, toward the index finger, out of the palm, in lengths of the palm
+func _pinch(p: Vector3, f: Vector3, l: Vector3, r: ArmRig) -> Array: var q := _fr(f, l); return [p - q * (PINCH * Vector3(1, 1, -1.0 if r.side == "r" else 1.0) * r.palm), q]
+## given as seen by the player instead of on the weapon
+func _seen(p: Vector3, f: Vector3, l: Vector3) -> Array: var i := gun.transform.affine_inverse(); return [i * p, i.basis.get_rotation_quaternion() * _fr(f, l)]
+func _item() -> String: return {"charge_s": "charge", "knife": "blade"}.get(held_id, held_id)
 
 ## wrist position and orientation of a named hand target in weapon space
 func _target(n: String) -> Array:
-	var s := gun.sock; var pistol: bool = s.has("pistol"); var gv := func(k: String, d: Vector3) -> Vector3: return GunModel.v(s[k]) if s.has(k) else d
-	var grip: Vector3 = gv.call("grip", Vector3(0, -.08, .07)); var hd: Vector3 = gv.call("hand", Vector3(0, -.03, -.2)); var mg: Vector3 = gv.call("magc", Vector3(0, -.12, -.04)); var ch: Vector3 = gv.call("charge", Vector3(0.03, 0, -.05))
-	var FU := Vector3(0.80, 0.34, -0.50); var LU := Vector3(-0.42, 0.10, -0.90); var pl := rig_l.palm; var under := func(p: Vector3) -> Array: return [p - FU.normalized() * pl * 0.92 + Vector3(0.0, -0.026, 0.0), _fr(FU, LU)]
+	var s := gun.sock; var gv := func(k: String, d: Vector3) -> Vector3: return GunModel.v(s[k]) if s.has(k) else d
+	var mg: Vector3 = gv.call("magc", Vector3(0, -.12, -.04)); var ch: Vector3 = gv.call("charge", Vector3(0.03, 0, -.05))
+	var under := func(p: Vector3) -> Array: return _held(ArmRig.cup(p, rig_l.palm))
 	match n:
-		"grip":
-			if pistol: var fp := Vector3(-0.10, -0.16, -0.98); return [grip + Vector3(0.018, 0.004, 0.086), _fr(fp, Vector3(0.04, 0.95, -0.24))]
-			var f := Vector3(-0.06, -0.30, -0.95); return [grip - f.normalized() * rig_r.palm * 0.93 + Vector3(0.024, 0.016, 0.0), _fr(f, Vector3(0.02, 0.94, -0.30))]
-		"hand", "handb":
-			var o := Vector3(0, 0, 0.085) if n == "handb" else Vector3.ZERO
-			if pistol: var f := Vector3(0.80, -0.20, -0.56); return [grip + Vector3(-0.060, -0.026, 0.036), _fr(f, Vector3(0.18, 0.94, -0.08))]
-			if s.has("vgrip") or s.get("vert", false) or wid == "hornet": var f := Vector3(0.42, -0.10, -0.90); return [hd - f.normalized() * pl * 0.90 + Vector3(-0.022, 0.0, 0.0), _fr(f, Vector3(0.10, 0.97, -0.05))]
-			var r: Array = under.call(hd + o); return r
-		"mag": var r: Array = under.call(mg + Vector3(0, -0.035, 0)); return r
-		"magin": var r: Array = under.call(mg + Vector3(0, -0.095, 0.004)); return r
-		"magrock": var r: Array = under.call(mg + Vector3(0, -0.075, -0.045)); return r
-		"slap": var r: Array = under.call(mg + Vector3(0, -0.085, 0)); return r
-		"magp": var r: Array = under.call(mg + Vector3(0, -0.028, 0)); return r
-		"magpin": var r: Array = under.call(mg + Vector3(0.0, -0.095, 0.030)); return r
-		"pocket": return [T_pocket, _fr(Vector3(0.5, -0.4, -0.7), LU)]
-		"pocketup": return [Vector3(-0.36, -0.30, 0.10), _fr(Vector3(0.6, 0.2, -0.7), LU)]
-		"catch": return [Vector3(-0.052, -0.052, 0.085), _fr(Vector3(0.30, 0.25, -0.92), Vector3(-0.2, 0.95, 0.1))]
-		"catch2": return [Vector3(-0.038, -0.050, 0.080), _fr(Vector3(0.36, 0.25, -0.90), Vector3(-0.2, 0.95, 0.1))]
+		"grip": return _held(ArmRig.fit(wid, "r", rig_r.palm))
+		"hand": return _held(ArmRig.support(gun, rig_l.palm))
+		"mag", "magin", "magrock": # seated, just below the well, tipped forward out of it
+			var o := {"magin": Vector3(0, -0.060, 0.004), "magrock": Vector3(0, -0.040, -0.045)}.get(n, Vector3.ZERO) as Vector3
+			if gun.mag_scale != 1.0: var h: Vector3 = ArmRig.fit(wid, "m", rig_l.palm)[0]; o += (gun.base.mag as Transform3D) * h - h
+			return _part("m", o)
+		"slap": return under.call(mg + Vector3(0, -0.085, 0))
+		"magp": return under.call(mg + Vector3(0, -0.028, 0))
+		"magpin": return under.call(mg + Vector3(0.0, -0.095, 0.030))
+		"pocket" when ArmRig.has_fit(wid, "m") and (ArmRig.fit(wid, "m", 0.0)[2] as Vector3).y > 0.6: return [T_pocket, Quaternion(Vector3.RIGHT, -0.5) * (_part("m")[1] as Quaternion)] # the fist keeps its hold
+		"pocket": return [T_pocket, _fr(Vector3(0.5, -0.4, -0.7), Vector3(-0.42, 0.10, -0.90))]
+		"pocketup": return [Vector3(-0.36, -0.30, 0.10), Quaternion(Vector3.RIGHT, 0.35) * (_part("t")[1] as Quaternion)]
+		"catch": return _part("b", Vector3(-0.022, 0, 0.004))
+		"catch2": return _part("b")
 		"charge", "chargeb", "boltup", "boltback":
 			var o := {"chargeb": Vector3(0, 0, .055), "boltup": Vector3(-.006, .052, 0), "boltback": Vector3(-.006, .052, .085)}.get(n, Vector3.ZERO) as Vector3
-			if ch.x < -0.01: var f := Vector3(0.45, 0.2, -0.85); return [ch + o - f.normalized() * 0.135 + Vector3(-0.01, -0.02, 0), _fr(f, Vector3(0.1, 0.95, 0.1))]
-			var f2 := Vector3(-0.50, 0.16, -0.85); return [ch + o - f2.normalized() * 0.140 + Vector3(0.012, -0.012, 0), _fr(f2, Vector3(-0.1, 0.95, 0.15))]
-		"slide", "slideb": var f := Vector3(0.62, 0.22, -0.72); return [Vector3(-0.02, 0.012, 0.02 + (0.036 if n == "slideb" else 0.0)) - f.normalized() * 0.125, _fr(f, Vector3(-0.2, 0.93, 0.2))]
-		"magtop", "magtopin", "top", "top2": var o2 := {"magtopin": Vector3(-0.02, 0.10, 0.05), "top": Vector3(0, 0.03, 0), "top2": Vector3(0, -0.02, 0)}.get(n, Vector3.ZERO) as Vector3; var f := Vector3(0.62, -0.42, -0.62); var p0 := Vector3(0, 0.055, 0.06) if wid == "hornet" else Vector3(0, 0.06, 0.02); return [p0 + o2 - f.normalized() * 0.115 + Vector3(-0.01, 0.03, 0), _fr(f, Vector3(-0.35, 0.25, -0.9))]
-		"shell": return [Vector3(-0.045, -0.20, 0.10), _fr(Vector3(0.45, 0.45, -0.75), Vector3(-0.5, 0.75, 0.1))]
-		"shellin", "shellin2": var p: Vector3 = gv.call("shells", Vector3(0, -.034, -.02)); var f := Vector3(0.30, 0.52, -0.80); return [p - f.normalized() * (0.135 if n == "shellin" else 0.112) + Vector3(-0.012, -0.012, 0.0), _fr(f, Vector3(-0.6, 0.72, 0.1))]
-		"wind": return [Vector3(-0.30, 0.02, 0.02), _fr(Vector3(0.25, 0.85, -0.45), Vector3(0.75, 0.1, 0.6))]
-		"release": return [Vector3(-0.16, 0.12, -0.34), _fr(Vector3(0.15, 0.25, -0.95), Vector3(0.9, 0.35, 0.1))]
-		"inject": return [Vector3(-0.10, -0.12, 0.05), _fr(Vector3(0.75, -0.2, -0.6), Vector3(0.1, 0.9, 0.2))]
+			if ch.x < -0.01: return _pinch(ch + o, Vector3(0.45, 0.2, -0.85), Vector3(0.1, 0.95, 0.1), rig_l)
+			return _pinch(ch + o, Vector3(-0.50, 0.16, -0.85), Vector3(-0.1, 0.95, 0.15), rig_r)
+		"slide": return _part("s")
+		"slideb": return _part("s", Vector3(0, 0, 0.036))
+		"magtop", "top2": return _part("t")
+		"magtopin": return _part("t", Vector3(-0.02, 0.10, 0.05))
+		"top": return _part("t", Vector3(0, 0.05, 0))
+		"shell": return _pinch(Vector3(-0.05, -0.20, 0.09), Vector3(0.35, 0.35, -0.87), Vector3(-0.5, 0.80, 0.1), rig_l)
+		"shellin", "shellin2": return _pinch((gv.call("shells", Vector3(0, -.034, -.02)) as Vector3) + (Vector3(0, -0.020, 0.045) if n == "shellin" else Vector3(0, -0.006, 0.012)), Vector3(0.40, 0.30, -0.87), Vector3(-0.5, 0.80, 0.1), rig_l)
+		"show": return _seen(Vector3(-0.150, -0.135, -0.300), Vector3(0.52, 0.18, -0.83), Vector3(-0.25, 0.95, 0.10))
+		"wind": return _seen(Vector3(-0.230, -0.030, -0.190), Vector3(0.20, 0.62, -0.75), Vector3(0.30, 0.65, 0.65))
+		"release": return _seen(Vector3(-0.085, 0.000, -0.430), Vector3(0.15, 0.10, -0.98), Vector3(0.90, 0.35, 0.10))
+		"inject": return _seen(Vector3(-0.085, -0.150, -0.265), Vector3(0.90, 0.12, -0.42), Vector3(0.12, 0.72, -0.68))
 	return _target("hand")
 
 func _hand(k: Array, t: float) -> Array:
-	var q := ReloadAnim.tgt(k, t); var a := _target(q[0]); var b := _target(q[1]); return [(a[0] as Vector3).lerp(b[0], q[2]), (a[1] as Quaternion).slerp(b[1], q[2]), ArmRig.mix_pose(q[3], q[4], q[2])]
+	var q := ReloadAnim.tgt(k, t); var a := _target(q[0]); var b := _target(q[1]); return [(a[0] as Vector3).lerp(b[0], q[2]), (a[1] as Quaternion).slerp(b[1], q[2]), ArmRig.mix_pose(_pose(q[3]), _pose(q[4]), q[2])]
+func _pose(n: String) -> PackedFloat32Array:
+	match n:
+		"guard", "vert", "support": return ArmRig.support(gun, 0.0)[3]
+		"trigger": return ArmRig.fit(wid, "r", 0.0)[3]
+		"grip": return ArmRig.fit(wid, "r", 0.0)[4]
+		"mag" when ArmRig.has_fit(wid, "m"): return ArmRig.fit(wid, "m", 0.0)[3]
+		"flat": return ArmRig.fit(wid, "b", 0.0)[3]
+		"over": return ArmRig.fit(wid, "s" if gun.sock.has("pistol") else "t", 0.0)[3]
+		"item": return ArmRig.fit(_item(), "h", 0.0)[3] if held else ArmRig.pose("fist")
+	return ArmRig.pose(n)
 
 func update(dt: float, st: Dictionary) -> void:
 	## st: ads, sprint, crouch, speed, floor, time
@@ -158,7 +180,6 @@ func update(dt: float, st: Dictionary) -> void:
 	if A.get("p", false): pumpb = ReloadAnim.num(A.b, u)[0]
 	gun.set_bolt(maxf(bolt, sin(cycle * PI) if not cls in ["SR", "SG"] or wid == "hammer" else 0.0), turn); if wid == "breacher": gun.set_bolt(pumpb, 0.0, true)
 	lh = _hand(A.lh, u) if A.has("lh") else _hand([[0, "hand", "guard"], [1, "hand", "guard"]], 0.0); rh = _hand(A.rh, u) if A.has("rh") else _hand([[0, "grip", "trigger"], [1, "grip", "trigger"]], 0.0)
-	if not A.has("lh"): lh[2] = ArmRig.pose("support" if pistol else ("vert" if gun.sock.has("vgrip") or gun.sock.get("vert", false) or wid == "hornet" else "guard"))
 	if pumpb > 0.0: pass
 	if act == "pump": lh[0] = _target("hand")[0] + Vector3(0, 0, pumpb * 0.085)
 	if melee: lh = [Vector3(-0.30, -0.30, 0.1), _fr(Vector3(0.4, 0.2, -0.9), Vector3(0, 0.95, 0)), ArmRig.pose("fist")]; rh[2] = ArmRig.pose("fist")
@@ -175,15 +196,15 @@ func update(dt: float, st: Dictionary) -> void:
 		for mt in gun.mats: mt.set_shader_parameter("peep", pv)
 	# ---- solve the arms
 	sk.reset_bone_poses(); var inv := arms.transform.affine_inverse() * W
-	_solve(rig_r, inv, rh, Vector3(0.62, -0.72, 0.30)); _solve(rig_l, inv, lh, Vector3(-0.55, -0.80, 0.16))
+	_solve(rig_r, inv, rh, Vector3(0.62, -0.72, 0.30)); _solve(rig_l, inv, lh, Vector3(-0.55, -0.80, 0.16).lerp(Vector3(-0.95, -0.10, 0.10), smoothstep(0.60, 0.72, u) * smoothstep(0.98, 0.86, u) if act == "pistol_e" else 0.0))
 	if held:
-		var h := Transform3D(Basis(lh[1] as Quaternion), lh[0]); var fwd: Vector3 = h.basis.x; var c: Vector3 = h.origin + fwd * 0.105 + h.basis.z * -0.030
-		if held_id == "shell": held.transform = W * Transform3D(Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0)), h.origin + fwd * 0.145 + Vector3(0.012, 0.012, -0.012)); held.visible = u < 0.62 and act == "shell"
-		else: held.transform = W * Transform3D(h.basis.scaled(Vector3.ONE) * Basis(Vector3(1, 0, 0), 1.4), c).scaled_local(held.scale if held_id == "charge_s" else Vector3.ONE); held.visible = not (act == "throw" and u > 0.5)
+		var h := Transform3D(Basis(lh[1] as Quaternion), lh[0])
+		if held_id == "shell": held.transform = W * Transform3D(Basis(), h * (PINCH * rig_l.palm)); held.visible = u < 0.62 and act == "shell"
+		else: var g := ArmRig.fit(_item(), "h", rig_l.palm); held.transform = (W * h * Transform3D(ArmRig.frame(g[1], g[2]), g[0]).affine_inverse()).scaled_local(Vector3.ONE * (0.42 if held_id == "charge_s" else 1.0)); held.visible = not (act == "throw" and u > 0.5)
 
 func _solve(r: ArmRig, inv: Transform3D, h: Array, pole: Vector3) -> void:
 	var t: Vector3 = inv * (h[0] as Vector3); var b := inv.basis.orthonormalized() * Basis(h[1] as Quaternion); var rest := sk.get_bone_rest(r.up).origin; var s := sk.get_bone_global_pose(sk.get_bone_parent(r.up)) * rest; var reach := (r.a + r.b) * 0.965; var over := s.distance_to(t) - reach
-	sk.set_bone_pose_position(r.up, rest + ((t - s).normalized() * over if over > 0.0 else Vector3.ZERO)); r.solve(t, pole.normalized(), b.x, b.y); r.fingers(h[2])
+	sk.set_bone_pose_position(r.up, rest + ((t - s).normalized() * over if over > 0.0 else Vector3.ZERO)); r.solve(t, pole.normalized(), b.x, b.y); r.settle(); r.fingers(h[2])
 
 func muzzle_world() -> Vector3:
 	## where the muzzle appears on screen, projected back into the world at arm's length

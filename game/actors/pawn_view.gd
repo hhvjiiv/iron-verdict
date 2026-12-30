@@ -12,7 +12,7 @@ func _model(o: String) -> void:
 	op = o; if model: model.queue_free(); gun = null; gun_key = ""
 	var f: String = Outfit.OPERATORS.get(o, Outfit.OPERATORS.vanguard).model; if not scn.has(f): scn[f] = load("res://actors/models/%s.scn" % f)
 	if not lite.has(f): lite[f] = [load("res://actors/models/%s_mid.res" % f), load("res://actors/models/%s_far.res" % f)] # tools/lite_bodies.gd
-	model = scn[f].instantiate(); add_child(model); sk = model.get_node("Skeleton3D"); body = sk.get_node("Body"); full = body.mesh; mid = lite[f][0]; mat = body.mesh.surface_get_material(0).duplicate(); Outfit.apply(mat, o); body.set_surface_override_material(0, mat); body.lod_bias = [0.5, 0.75, 1.0, 1.4][Settings.gfx()]; mat.set_shader_parameter("team", Vector3(0.1, 0.45, 1.0) if m.me == null or not m.enemies(m.me, p) else Vector3(1.0, 0.12, 0.05))
+	model = scn[f].instantiate(); add_child(model); sk = model.get_node("Skeleton3D"); body = sk.get_node("Body"); full = body.mesh; mid = lite[f][0]; mat = body.mesh.surface_get_material(0).duplicate(); body.set_surface_override_material(0, mat); body.lod_bias = [0.5, 0.75, 1.0, 1.4][Settings.gfx()]; mat.set_shader_parameter("team", Vector3(0.1, 0.45, 1.0) if m.me == null or not m.enemies(m.me, p) else Vector3(1.0, 0.12, 0.05))
 	ap = AnimationPlayer.new(); model.add_child(ap); ap.root_node = NodePath(".."); ap.add_animation_library("", lib); ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	rig = BodyRig.new(); sk.add_child(rig); rig.setup(sk); shadow = MeshInstance3D.new(); shadow.mesh = lite[f][1]; shadow.skin = body.skin; sk.add_child(shadow); shadow.skeleton = NodePath(".."); shadow.layers = 1 << 11; shadow.material_override = SunShadow.dyn_mat(); shadow.lod_bias = 0.6; shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; cur = ""
 func on_spawn() -> void:
@@ -22,7 +22,8 @@ func on_spawn() -> void:
 	pos = p.global_position; from = pos; last = pos; yaw = p.yaw; one = ""; rel_t = 0.0; fade = 1.0; mat.set_shader_parameter("fade", 1.0); rig.active = true; _play("idle", 0.0)
 	if gun: gun.visible = true
 func on_death(dir: Vector3, vel: Vector3, wid: String) -> void:
-	dead = true; dead_t = 0.0; near_f = 1.0; mat.set_shader_parameter("fade", 1.0); if own: body.visible = true; pos = p.global_position; yaw = p.yaw; global_position = pos; rotation.y = yaw
+	dead = true; dead_t = 0.0; near_f = 0.0 if own else 1.0; mat.set_shader_parameter("fade", near_f); if own: body.visible = true
+	pos = p.global_position; yaw = p.yaw; global_position = pos; rotation.y = yaw
 	var back := dir.dot(-p.fwd()) > 0.0; ap.stop(); _play("death_b" if back and randf() < 0.5 else ("death_d" if back else "death_c"), 0.06, 1.35); rig.active = false; moving = Vector3(vel.x, 0, vel.z) * 0.35 + Vector3(dir.x, 0, dir.z) * (2.6 if wid in ["frag", "strike", "charge_s", "bomb", "longbow", "breacher"] else 0.9)
 	if gun: gun.visible = false; m.fx.drop_gun(gun.id, gun.global_transform, moving)
 	if chute: chute.queue_free(); chute = null
@@ -52,7 +53,9 @@ func _process(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d(); if cam == null: return
 	if dead:
 		dead_t += dt; moving = moving.lerp(Vector3.ZERO, 1.0 - exp(-dt * 5.0)); var np := pos + moving * dt; var q := PhysicsRayQueryParameters3D.create(np + Vector3(0, 0.8, 0), np - Vector3(0, 6, 0), 1); var h := m.space.intersect_ray(q); if not h.is_empty(): np.y = lerpf(pos.y, h.position.y, 1.0 - exp(-dt * 14.0))
-		pos = np; global_position = pos; ap.advance(minf(dt, 0.05)); if dead_t > 5.0: fade = maxf(0.0, fade - dt * 1.2); mat.set_shader_parameter("fade", fade); shadow.visible = false
+		pos = np; global_position = pos; ap.advance(minf(dt, 0.05)); if own: near_f = clampf((cam.global_position.distance_to(sk.global_transform * rig.touching(3)) - 0.75) / 0.75, 0.0, 1.0) # the camera leaves through the back of the head
+		if dead_t > 5.0: fade = maxf(0.0, fade - dt * 1.2); shadow.visible = false
+		if own or dead_t > 5.0: mat.set_shader_parameter("fade", fade * near_f)
 		if fade <= 0.0: visible = false
 		return
 	shadow.visible = true; var k := 1.0 - exp(-dt * 20.0); var tp := p.global_position; if pos.distance_to(tp) > 3.0: pos = tp

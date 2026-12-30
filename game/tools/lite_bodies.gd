@@ -4,7 +4,7 @@ extends SceneTree
 ## xvfb-run godot --path game --rendering-method gl_compatibility --script res://tools/lite_bodies.gd
 func _init() -> void:
 	for f in DirAccess.get_files_at("res://actors/models"):
-		if not f.ends_with(".scn") or f == "arms.scn": continue
+		if not f.ends_with(".scn") or f.begins_with("arms"): continue
 		var s: Node = (load("res://actors/models/" + f) as PackedScene).instantiate(); var b: MeshInstance3D = s.get_node("Skeleton3D/Body"); var ms: ArrayMesh = b.mesh; var raw := RenderingServer.mesh_get_surface(ms.get_rid(), 0); var lods := []
 		for l in raw.lods:
 			var ix := PackedInt32Array(); for k in l.index_data.size() / 2: ix.append((l.index_data as PackedByteArray).decode_u16(k * 2))

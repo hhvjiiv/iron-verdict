@@ -39,7 +39,7 @@ func build(wid: String, att := {}, camo := "", vm := false, world := false) -> G
 	var mz: String = att.get("muzzle", "")
 	if mz != "" and mz != "none": var a: Node3D = _piece(mz); add_child(a); a.position = muzzle + Vector3(0, 0, 0.004); _adopt(a, camo, vm); muzzle += v(a.get_meta("sock").get("muzzle", [0, 0, -.06]))
 	var un: String = att.get("under", "")
-	if un != "" and un != "none" and sock.has("under"): var a: Node3D = _piece(un); add_child(a); a.position = v(sock.under); _adopt(a, camo, vm); sock["hand"] = [0, sock.under[1] - (0.055 if un == "g_vert" else 0.030), sock.under[2]]; sock["vert"] = un == "g_vert"
+	if un != "" and un != "none" and sock.has("under"): var a: Node3D = _piece(un); add_child(a); a.position = v(sock.under); _adopt(a, camo, vm); sock["hand"] = [0, sock.under[1] - (0.055 if un == "g_vert" else 0.030), sock.under[2]]; sock["fit"] = un
 	if att.get("side", "none") == "l_laser" and sock.has("side"): var a: Node3D = _piece("l_laser"); add_child(a); a.position = v(sock.side) + Vector3(0.008, 0, 0); laser = a.position + Vector3(0.006, 0, -0.042); _adopt(a, "", vm)
 	mag_scale = 1.22 if att.get("mag", "") == "mag_ext" else 1.0
 	if parts.has("mag") and mag_scale != 1.0:

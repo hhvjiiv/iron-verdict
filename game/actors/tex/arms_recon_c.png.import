@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b6svqygc378ga"
-path="res://.godot/imported/arms.png-c31bfa378fcac2dc6908412fcd7d0ea0.ctex"
+uid="uid://c3loirrsyo5oc"
+path="res://.godot/imported/arms_recon_c.png-71faf929171fdbe2b361ff2136618dea.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://actors/tex/arms.png"
-dest_files=["res://.godot/imported/arms.png-c31bfa378fcac2dc6908412fcd7d0ea0.ctex"]
+source_file="res://actors/tex/arms_recon_c.png"
+dest_files=["res://.godot/imported/arms_recon_c.png-71faf929171fdbe2b361ff2136618dea.ctex"]
 
 [params]
 

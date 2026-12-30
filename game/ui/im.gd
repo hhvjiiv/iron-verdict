@@ -131,6 +131,11 @@ func scroll(id: String, r: Rect2, h_: float, body: Callable, vert := true) -> vo
 		var k := maxf(24.0, L * L / h_)
 		if vert: rect(Rect2(r.end.x + 5, r.position.y + (L - k) * u, 3, k), Color(1, 1, 1, 0.25))
 		else: rect(Rect2(r.position.x + (L - k) * u, r.end.y + 5, k, 3), Color(1, 1, 1, 0.25))
+## popups, keyboards and messages: scrolling regions are nodes of their own and would lie on top of whatever the caller draws after them
+var top_: Inner
+func over(body: Callable) -> void:
+	if top_ == null: top_ = Inner.new(); top_.im = self; top_.z_index = 1; add_child(top_)
+	top_.body = body; top_.clip = Rect2(Vector2.ZERO, size); top_.queue_redraw()
 func seen(r: Rect2) -> bool: return clip.intersects(Rect2(r.position + off, r.size))
 func slider(id: String, r: Rect2, v: float, lo: float, hi: float, step := 0.0) -> float:
 	hit(id, r.grow(8), ""); var u := (v - lo) / (hi - lo)

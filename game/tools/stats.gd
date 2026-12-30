@@ -15,14 +15,14 @@ func _ready() -> void:
 		for q in kinds: for n in kinds[q]: n.visible = true
 		print(line)
 	m.visible = false; var base: Array = await _n()
-	for o in ["vanguard", "crimson", "spectre", "warlord", "recon"]:
+	for o in ["vanguard", "crimson", "spectre", "warlord", "recon", "frost"]:
 		var s: Node3D = load("res://actors/models/%s.scn" % o).instantiate(); add_child(s); var l: String = o
 		for d in [2.0, 6.0, 12.0, 25.0, 45.0]:
 			s.global_position = c.global_position - c.global_basis.z * d - Vector3(0, 1, 0)
 			for th in [1.0, 3.0]: get_viewport().mesh_lod_threshold = th; var r: Array = await _n(); l += "  %dm/%d %.1fk" % [d, th, (r[1] - base[1]) / 1000.0]
 		print(l); s.free()
-	for w in ["raven", "rampart", "longbow", "o_holo", "arms"]:
-		var s: Node3D = load("res://%s/models/%s.scn" % ["actors" if w == "arms" else "weapons", w]).instantiate(); add_child(s); var l: String = w
+	for w in ["raven", "rampart", "longbow", "o_holo", "arms_vanguard"]:
+		var s: Node3D = load("res://%s/models/%s.scn" % ["actors" if w.begins_with("arms") else "weapons", w]).instantiate(); add_child(s); var l: String = w
 		for d in [0.6, 2.0, 6.0, 12.0, 25.0]: s.global_position = c.global_position - c.global_basis.z * d; get_viewport().mesh_lod_threshold = 1.0; var r: Array = await _n(); l += "  %.1fm %.1fk" % [d, (r[1] - base[1]) / 1000.0]
 		print(l); s.free()
 	get_tree().quit()
