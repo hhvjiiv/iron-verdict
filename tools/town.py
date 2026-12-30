@@ -168,13 +168,4 @@ def walkway(K, pts, y, w=1.4, tint=(.5, .5, .5), rail=(.75, .55, .12), legs=0.0)
     """grated catwalk along an axis aligned path"""
     for a, b in zip(pts[:-1], pts[1:]):
         x0, x1 = sorted((a[0], b[0])); z0, z1 = sorted((a[1], b[1])); hx, hz = (0, w / 2) if abs(x1 - x0) > abs(z1 - z0) else (w / 2, 0); K.slab(x0 - hx - (w / 2 if hx == 0 and False else 0), z0 - hz, x1 + hx, z1 + hz, y, .08, 'tread', 'plate', 'plate', tint=tint)
-
-def tree(K, p, h=9.0, kind='pine', tint=(1, 1, 1), n=3, col=True):
-    """crossed silhouettes with rounded normals plus a solid trunk collider"""
-    w = h * (.62 if 'pine' in kind else .95); K.push(p, K.rng.uniform(0, 180)); t = K.jitter(tint, .16)
-    if 'leaves' in kind: K.lathe([(h * .028, 0), (h * .018, h * .30), (h * .010, h * .55)], (0, 0, 0), 'planks', 6, tint=(.34, .27, .21), caps=False); y0 = h * .16
-    else: K.lathe([(h * .020, 0), (h * .012, h * .4)], (0, 0, 0), 'planks', 5, tint=(.30, .23, .18), caps=False); y0 = 0
-    for i in range(n):
-        a = math.pi * i / n; d = np.array([math.cos(a), 0, math.sin(a)]) * w / 2; q = [-d + [0, y0, 0], d + [0, y0, 0], d + [0, h, 0], -d + [0, h, 0]]; prt = K.card(q, kind, (1, 1), t, .45, grid=h / 2.2, nrmup=.45); prt['wet'] = .5; prt['uv'] = np.asarray(prt['uv']) * .965 + .0175
-    if col: K.collide((0, h * .3, 0), (h * .045, h * .6, h * .045), 'wood')
-    K.pop()
+from plants import tree, bush, shrub, palm, ivy

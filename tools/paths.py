@@ -4,8 +4,8 @@ HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE);
 CACHE = os.environ.get('IV_CACHE', ROOT + '/.cache'); RAW, WORK, SRC = CACHE + '/raw', CACHE + '/work', CACHE + '/src'
 def need(kind, name, res='1k'):
     """folder of a Poly Haven scan (kind: tex or model), fetched the first time"""
-    d = f'{RAW}/{kind}/{name}'
-    if not (os.path.isdir(d) and os.listdir(d)): subprocess.run([sys.executable, f'{HERE}/ph_fetch.py', kind, f'{RAW}/{kind}', res, name], check=True)
+    d = f'{RAW}/{kind}{"" if res == "1k" else res}/{name}'
+    if not (os.path.isdir(d) and os.listdir(d)): subprocess.run([sys.executable, f'{HERE}/ph_fetch.py', kind, os.path.dirname(d), res, name], check=True)
     return d
 def native(name):
     """path of a small C++ helper from tools/baker, compiled for this machine the first time. Needs g++ and Embree 4"""

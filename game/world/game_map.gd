@@ -35,7 +35,7 @@ func apply_lighting() -> void:
 	sm.set_shader_parameter("tex", sky_tex); sm.set_shader_parameter("vmax", info.sky_v); sm.set_shader_parameter("sun_dir", v3(info.sun_dir)); sm.set_shader_parameter("sun_col", v3(info.sun_col)); var hz: Array = e.get("haze", [.7, .7, .7, 0]); sm.set_shader_parameter("haze", Color(hz[0], hz[1], hz[2], hz[3]))
 	sk.sky_material = sm; sk.radiance_size = Sky.RADIANCE_SIZE_32; sk.process_mode = Sky.PROCESS_MODE_QUALITY
 	en.background_mode = Environment.BG_SKY; en.sky = sk; en.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; en.ambient_light_color = Color.BLACK; en.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
-	en.tonemap_mode = Environment.TONE_MAPPER_LINEAR; _grade = e.get("grade", [1.0, 1.04, 0.12, 0.0]); var tn: Array = e.get("tint", [1, 1, 1]); set_g.call("iv_tint", v3(tn))
+	en.tonemap_mode = Environment.TONE_MAPPER_LINEAR; _grade = e.get("grade", [1.0, 1.04, 0.12, 0.0]); var tn: Array = e.get("tint", [1, 1, 1]); set_g.call("iv_tint", v3(tn)); var sh: Array = e.get("shade", [1, 1, 1, 0]); set_g.call("iv_shade_tint", Vector4(sh[0], sh[1], sh[2], sh[3]))
 	_vol_l = (vols[0] as Texture3D).get_data(); _vol_g = (vols[1] as Texture3D).get_data(); _vol_s = (vols[3] as Texture3D).get_data()
 	env.environment = en; add_child(env)
 

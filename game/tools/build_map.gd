@@ -60,9 +60,11 @@ func build(n: String) -> void:
 		var m := ShaderMaterial.new(); m.shader = load("res://world/shaders/%s.gdshader" % sh); m.render_priority = prio
 		for k in pr: m.set_shader_parameter(k, pr[k])
 		return m
+	var dt: Resource = load("res://world/tex/surf.png"); var ld := PackedVector4Array(); var lh := PackedFloat32Array(); ld.resize(32); lh.resize(32); var li := 0
+	for l in M.layers: var f: Array = l.get("fine", [-1, 1, 0, 0]); ld[li] = Vector4(f[0], f[1], f[2], f[3]); lh[li] = float(l.get("deep", 0.0)) / float(l.tile); li += 1
 	var la: Resource = T.call("lm_a.png"); var lb: Resource = T.call("lm_b.png"); var ma: Resource = T.call("mat_a.png"); var mn: Resource = T.call("mat_n.png")
-	mats["lm"] = mk.call("world_lm", {"tex_a": ma, "tex_n": mn, "lm_a": la, "lm_b": lb, "noise": noise}); mats["gnd"] = mk.call("world_gnd", {"tex_a": ma, "tex_n": mn, "lm_a": la, "lm_b": lb, "noise": noise})
-	mats["vb"] = mk.call("world_vb", {"tex_a": ma, "tex_n": mn, "noise": noise}); mats["prop"] = mk.call("world_vb", {"tex_a": T.call("prop_a.png"), "tex_n": T.call("prop_n.png"), "noise": noise})
+	mats["lm"] = mk.call("world_lm", {"tex_a": ma, "tex_n": mn, "lm_a": la, "lm_b": lb, "noise": noise, "tex_d": dt, "lay_d": ld, "lay_h": lh}); mats["gnd"] = mk.call("world_gnd", {"tex_a": ma, "tex_n": mn, "lm_a": la, "lm_b": lb, "noise": noise, "tex_d": dt, "lay_d": ld, "lay_h": lh})
+	mats["vb"] = mk.call("world_vb", {"tex_a": ma, "tex_n": mn, "noise": noise, "tex_d": dt, "lay_d": ld, "lay_h": lh}); var no := PackedVector4Array(); no.resize(32); no.fill(Vector4(-1, 1, 0, 0)); mats["prop"] = mk.call("world_vb", {"tex_a": T.call("prop_a.png"), "tex_n": T.call("prop_n.png"), "noise": noise, "tex_d": dt, "lay_d": no})
 	mats["leaf"] = mk.call("leaf", {"tex_a": load("res://world/tex/cutouts.png")}); mats["emis"] = mk.call("emis", {}); mats["glass"] = mk.call("glass", {"noise": noise}, 2); mats["decal"] = mk.call("decal", {"tex_a": load("res://world/tex/decals.png"), "lm_a": la, "lm_b": lb}, 1)
 	var world := Node3D.new(); world.name = "Static"; root.add_child(world); var i := 0; var tot := 0
 	for sk in joined(M, D):

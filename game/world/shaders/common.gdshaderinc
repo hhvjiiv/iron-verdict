@@ -14,7 +14,9 @@ global uniform vec4 iv_l0p; global uniform vec3 iv_l0c;
 global uniform vec4 iv_l1p; global uniform vec3 iv_l1c;
 global uniform vec4 iv_l2p; global uniform vec3 iv_l2c;
 global uniform vec4 iv_grade; // exposure, saturation, contrast, shadow gamma (below 1 opens dark interiors)
-global uniform vec3 iv_tint;
+global uniform vec3 iv_tint;  // split toning: colour of the bright parts ...
+global uniform vec4 iv_shade_tint; // ... and of the dark ones, w: haze that lifts the blacks
+global uniform vec4 iv_q; // what the graphics level allows. x: fine surface grain, y: relief that shifts with the eye
 const float LM_MAX = 4.0;
 
 float iv_sh_tap(vec2 uv) { vec4 t = textureLod(iv_shadow_tex, uv, 0.0); return t.r + t.g / 255.0; }
@@ -98,7 +100,7 @@ vec3 iv_out(vec3 c) {
 	x = min(x * (1.0 + x * 0.032) / (1.0 + x * 0.94), vec3(1.0)); // extended Reinhard, linear toe keeps shade detail
 	float l = dot(x, vec3(0.2126, 0.7152, 0.0722)); x = mix(vec3(l), x, iv_grade.y);
 	x = mix(x, x * x * (3.0 - 2.0 * x), iv_grade.z);
-	x = clamp(x * iv_tint, 0.0, 1.0);
+	x = clamp(x * mix(iv_shade_tint.rgb, iv_tint, l * (2.0 - l)) + iv_shade_tint.rgb * (iv_shade_tint.w * (1.0 - l)), 0.0, 1.0);
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
 	return pow(x, vec3(iv_grade.w));
 #else

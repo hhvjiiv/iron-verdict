@@ -180,3 +180,11 @@ iv_tint={
 "type": "vec3",
 "value": Vector3(1, 1, 1)
 }
+iv_shade_tint={
+"type": "vec4",
+"value": Vector4(1, 1, 1, 0)
+}
+iv_q={
+"type": "vec4",
+"value": Vector4(1, 0, 0, 0)
+}

@@ -11,7 +11,7 @@ def bp(x, lo=None, hi=None, o=2):
     if hi: x = sg.sosfilt(sg.butter(o, min(hi, SR * .49), 'lp', fs=SR, output='sos'), x)
     return x
 def peak(x, v=.95): return x * (v / max(1e-9, np.abs(x).max()))
-def fade(x, a=.001, b=.05): n, m = int(a * SR), int(b * SR); x = x.copy(); x[:n] *= np.linspace(0, 1, n) if n else 1; x[-m:] *= np.linspace(1, 0, m) ** 1.5; return x
+def fade(x, a=.001, b=.05): n, m = min(int(a * SR), len(x)), min(int(b * SR), len(x)); x = x.copy(); x[:n] *= np.linspace(0, 1, n) if n else 1; x[-m:] *= np.linspace(1, 0, m) ** 1.5; return x
 def sat(x, k=2.0): return np.tanh(x * k) / math.tanh(k)
 def wr(p, x):
     with sf.SoundFile(p, 'w', SR, 1 if x.ndim == 1 else x.shape[1], format='OGG', subtype='VORBIS') as f:

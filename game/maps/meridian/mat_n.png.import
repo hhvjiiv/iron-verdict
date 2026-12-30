@@ -2,7 +2,7 @@
 
 importer="2d_array_texture"
 type="CompressedTexture2DArray"
-uid="uid://cbw8r27rmaowv"
+uid="uid://bx1tyub1iva7m"
 path="res://.godot/imported/mat_n.png-64dd3b984f4a51addbb2d8de28c17aca.ctexarray"
 metadata={
 "vram_texture": false
@@ -26,4 +26,4 @@ compress/channel_pack=1
 mipmaps/generate=true
 mipmaps/limit=-1
 slices/horizontal=4
-slices/vertical=6
+slices/vertical=7

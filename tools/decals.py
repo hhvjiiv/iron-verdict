@@ -120,40 +120,41 @@ def cutouts():
                     if -60 < x + ox < R * 2 + 60 and -60 < y + oy < R * 2 + 60: d.polygon([(p + ox, q + oy) for p, q in pts], fill=col)
         return np.asarray(im.resize((R, R), Image.LANCZOS), np.float32) / 255
     out['camonet'] = net(5, [(150, 126, 88), (122, 102, 70), (172, 148, 108), (98, 84, 58), (84, 82, 56)]); out['camonet_snow'] = net(6, [(214, 218, 224), (190, 196, 204), (150, 156, 164), (232, 234, 238)]); out['camonet_green'] = net(8, [(74, 82, 48), (58, 64, 38), (96, 98, 62), (46, 50, 32), (104, 90, 62)])
-    def tuft(seed, n, cols, h=(.35, .95), lean=.35, w=(3, 7)):
-        S = R * 2; im = Image.new('RGBA', (S, S), (0, 0, 0, 0)); d = ImageDraw.Draw(im); r = np.random.default_rng(seed)
-        for _ in range(n):
-            x0 = S * r.normal(.5, .13); L = r.uniform(*h) * S; ln = (x0 / S - .5) * 1.5 + r.normal(0, lean); wd = r.uniform(*w); c = np.array(cols[r.integers(len(cols))]) * r.uniform(.7, 1.15); P = []
-            for t in np.linspace(0, 1, 9): P.append((x0 + ln * L * t * t * .7, S - 2 - L * t * (1 - .18 * abs(ln) * t), wd * (1 - t) ** .7 + .4))
-            for (x, y, q), (x2, y2, q2) in zip(P[:-1], P[1:]): kk = .5 + .5 * (S - y) / L; d.polygon([(x - q, y), (x + q, y), (x2 + q2, y2), (x2 - q2, y2)], fill=tuple(int(min(255, v * kk)) for v in c) + (255,))
-        return np.asarray(im.resize((R, R), Image.LANCZOS), np.float32) / 255
-    out['grass_dry'] = tuft(11, 170, [(176, 146, 92), (150, 122, 74), (196, 168, 112), (120, 100, 62)]); out['grass_green'] = tuft(12, 210, [(92, 112, 48), (74, 94, 40), (118, 130, 62), (142, 138, 76)]); out['reeds'] = tuft(13, 60, [(150, 128, 82), (128, 112, 70), (104, 104, 60)], (.6, 1.0), .16, (4, 8)); out['weldmesh'] = weld
-    out['pine'] = conifer(31); out['pine_snow'] = conifer(33, 1.0); out['leaves'] = canopy(41, [(92, 112, 52), (74, 96, 42), (112, 128, 62), (66, 84, 40)]); out['leaves_dry'] = canopy(43, [(140, 112, 58), (120, 92, 48), (156, 130, 72), (98, 84, 48)])
+    import flora; F = flora.sheets(); [out.__setitem__(k, F[k]) for k in ('grass_dry', 'grass_green', 'reeds')]; out['weldmesh'] = weld; [out.__setitem__(k, F[k]) for k in F if k not in out]; out['frond'] = frond(); out['ivy'] = ivy()
     return out
-def conifer(seed, snow=0.0):
+def frond():
+    """date palm leaves: a green one on the left half, a dead one on the right"""
     from PIL import Image, ImageDraw
-    g = np.random.default_rng(seed); S = R * 3; im = Image.new('RGBA', (S, S), (0, 0, 0, 0)); d = ImageDraw.Draw(im); cx = S / 2; d.polygon([(cx - S * .013, S), (cx + S * .013, S), (cx + S * .003, S * .04), (cx - S * .003, S * .04)], fill=(58, 44, 33, 255)); br = []
-    for i in range(120): t = g.random() ** .8; br.append((t, g.choice([-1, 1]), g.uniform(.45, 1.12), g.uniform(.10, .55)))
-    for t, sg, ls, dr in sorted(br):
-        y = S * (.03 + .90 * t) + g.uniform(-1, 1) * S * .012; L = S * (.025 + .43 * t ** .85) * ls; dy = L * dr; m = int(14 + 60 * L / (S * .45)); shade = g.uniform(.62, 1.15); pts = [(cx + sg * L * u, y + dy * u ** 1.5 + S * .004 * math.sin(u * 9 + seed)) for u in np.linspace(0, 1, m)]; d.line(pts, fill=(50, 40, 30, 255), width=max(2, int(S * .0035)))
-        for j, (bx, by) in enumerate(pts):
-            u = j / m; ln = S * (.020 + .016 * t) * (1.25 - .75 * u)
-            for q in range(3):
-                a = g.uniform(.2, 2.94) if q else g.uniform(-.4, .4) + (0 if sg > 0 else math.pi); c = np.array([(40, 62, 36), (52, 78, 44), (33, 52, 33), (64, 88, 50)][int(g.integers(4))]) * shade; d.line([(bx, by), (bx + math.cos(a) * ln, by + abs(math.sin(a)) * ln * .9)], fill=tuple(int(v) for v in c) + (255,), width=max(2, int(S * .004)))
-        if snow > 0:
-            for bx, by in pts[int(m * .15):]:
-                if g.random() < .62 * snow: r = S * (.004 + .006 * t) * g.uniform(.5, 1.5); q = int(g.integers(206, 248)); d.ellipse([bx - r * 1.9, by - r * 1.3, bx + r * 1.9, by + r * .5], fill=(q - 8, q - 3, q + 4, 255))
+    S = R * 4; im = Image.new('RGBA', (S, S), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    for half, cols, rib, droop in ((0, [(96, 112, 60), (112, 126, 72), (80, 98, 52), (126, 134, 84)], (150, 146, 96), .10), (1, [(150, 122, 78), (128, 100, 62), (168, 140, 94), (110, 86, 54)], (134, 104, 66), .42)):
+        g = np.random.default_rng(51 + half); cx = S * (.25 + .5 * half); mid = lambda t: (cx + math.sin(t * 2.2) * S * .008, S * (.995 - .985 * t)); m = 74; it = []
+        for i in range(m):
+            t = .10 + .90 * i / (m - 1); x, y = mid(t); L = S * .232 * (math.sin(math.pi * min(1, (t * .92 + .10))) ** .55) * g.uniform(.86, 1.08) * (1 if t < .93 else .72)
+            for sg in (-1, 1):
+                if half and g.random() < .22: continue
+                a = math.radians(66 - 46 * t + g.uniform(-6, 6)); dx, dy = sg * math.sin(a), -math.cos(a); sag = droop * g.uniform(.5, 1.5) * L; w = S * .0052 * (1 - .35 * t) * g.uniform(.8, 1.15); P = []
+                for u in np.linspace(0, 1, 7): P.append((x + dx * L * u, y + dy * L * u + sag * u * u, w * (1 - u ** 2.2) + S * .0004))
+                c = np.array(cols[int(g.integers(4))]) * g.uniform(.72, 1.12); it.append((g.random(), P, c))
+        for _, P, c in sorted(it, key=lambda q: q[0]):
+            for k, ((x, y, w), (x2, y2, w2)) in enumerate(zip(P[:-1], P[1:])):
+                f = 1.06 - .22 * abs(k - 2) / 4; d.polygon([(x, y - w), (x2, y2 - w2), (x2, y2 + w2), (x, y + w)], fill=tuple(int(min(255, v * f)) for v in c) + (255,)); d.line([(x, y), (x2, y2)], fill=tuple(int(min(255, v * f * 1.18)) for v in c) + (255,), width=3)
+        for a, b in zip(np.linspace(0, .97, 40)[:-1], np.linspace(0, .97, 40)[1:]): d.line([mid(a), mid(b)], fill=rib + (255,), width=max(3, int(S * .011 * (1 - a) ** .8)))
     return np.asarray(im.resize((R, R), Image.LANCZOS)).astype(np.float32) / 255
-def canopy(seed, cols):
+def ivy():
+    """ivy hanging down a wall, repeats sideways"""
     from PIL import Image, ImageDraw
-    g = np.random.default_rng(seed); S = R * 3; im = Image.new('RGBA', (S, S), (0, 0, 0, 0)); d = ImageDraw.Draw(im); blobs = [(.5, .42, .27)] + [(.5 + math.cos(a) * r, .43 + math.sin(a) * r * .8, g.uniform(.12, .20)) for a, r in zip(g.uniform(0, 6.283, 13), g.uniform(.14, .29, 13))]
-    for bx, by, r in blobs[1:]: d.line([(S / 2, S * .99), (S * (.5 + (bx - .5) * .35), S * .74), (S * bx, S * by)], fill=(66, 51, 38, 255), width=int(S * .007))
-    pts = []
-    for bx, by, r in blobs:
-        for _ in range(int(9000 * r * r) + 40): a, q = g.uniform(0, 6.283), math.sqrt(g.random()) * r; pts.append((bx + math.cos(a) * q, by + math.sin(a) * q, (by - r * .5) + math.sin(a) * q))
-    g.shuffle(pts)
-    for x, y, hh in pts:
-        x, y = x * S, y * S; q = S * g.uniform(.008, .016); c = np.array(cols[int(g.integers(len(cols)))]) * np.clip(1.25 - .95 * (y / S) + g.uniform(-.12, .12), .45, 1.35); b = g.uniform(0, 3.1); p = [(x + math.cos(b + t) * q * (1 if k % 2 == 0 else .55), y + math.sin(b + t) * q * (1 if k % 2 == 0 else .55)) for k, t in enumerate(np.linspace(0, 6.283, 7)[:-1])]; d.polygon(p, fill=tuple(int(v) for v in np.clip(c, 0, 255)) + (255,))
+    S = R * 3; im = Image.new('RGBA', (S, S), (0, 0, 0, 0)); d = ImageDraw.Draw(im); g = np.random.default_rng(61); cols = [(62, 84, 38), (78, 100, 46), (52, 72, 34), (96, 112, 54), (112, 104, 52)]; A = np.radians([90, 128, 160, 196, 232, 270, 308, 344, 20, 52]); K = np.array([1.0, .52, .84, .46, .66, .30, .66, .46, .84, .52]); L = []
+    for i in range(46):
+        x = (i + g.uniform(-.4, .4)) / 46 * S; ln = S * min(1.0, .16 + .95 * g.random() ** 1.25); ph, am = g.uniform(0, 6), S * g.uniform(.006, .022); y = -S * .02; P = []
+        while y < ln: P.append((x + math.sin(y / S * 9 + ph) * am, y)); y += S * .012
+        for q in (-S, 0, S): d.line([(a + q, b) for a, b in P], fill=(70, 56, 40, 255), width=4) if len(P) > 1 else None
+        for a, b in P[::1]:
+            if g.random() < .82: L.append((a + g.normal(0, S * .016), b + g.normal(0, S * .008), S * g.uniform(.010, .023) * (1.1 - .45 * b / ln), g.normal(0, .6), int(g.integers(5)), g.uniform(.55, 1.15)))
+    g.shuffle(L); L.sort(key=lambda q: q[5])
+    for x, y, r, a, k, f in L:
+        k = int(k); c = np.array(cols[k]) * f; pts = [(math.cos(t + a) * r * q, math.sin(t + a) * r * q * .94) for t, q in zip(A, K)]
+        for q in (-S, 0, S):
+            if -60 < x + q < S + 60: d.polygon([(x + q + u, y + v) for u, v in pts], fill=tuple(int(min(255, v)) for v in c) + (255,), outline=tuple(int(v * .72) for v in c) + (255,)); [d.line([(x + q, y - r * .2), (x + q + pts[j][0] * .8, y + pts[j][1] * .8)], fill=tuple(int(min(255, v * 1.28)) for v in c) + (255,), width=2) for j in (0, 2, 8)]
     return np.asarray(im.resize((R, R), Image.LANCZOS)).astype(np.float32) / 255
 def write(d, base, res):
     n = len(d); c, r = grid(n); im = np.zeros((r * R, c * R, 4), np.uint8)
@@ -164,7 +165,7 @@ def write(d, base, res):
         im[(i // c) * R:(i // c + 1) * R, (i % c) * R:(i % c + 1) * R] = np.clip(a, 0, 1) * 255 + .5
     cv2.imwrite(base, cv2.cvtColor(im, cv2.COLOR_RGBA2BGRA)); import_array(base, res, c, r); return list(d)
 DECALS = ['leak_rust', 'leak_dark', 'leak_soft', 'crack1', 'crack2', 'oil', 'dirt', 'bullets', 'scorch', 'arrow', 'hazard', 'line_w', 'line_y', 'A', 'B', 'C', 'restricted', 'sector', 'danger', 'heli', 'tires', 'sand', 'puddle', 'poster1', 'poster2', 'graf1', 'graf2', 'gravel', 'paper', 'moss', 'snow', 'vanguard', 'crimson']
-LEAF = ['chainlink', 'razor', 'camonet', 'camonet_snow', 'camonet_green', 'grass_dry', 'grass_green', 'reeds', 'weldmesh', 'pine', 'pine_snow', 'leaves', 'leaves_dry']
+LEAF = ['chainlink', 'razor', 'camonet', 'camonet_snow', 'camonet_green', 'grass_dry', 'grass_green', 'reeds', 'weldmesh', 'fir', 'fir_snow', 'firs', 'firs_snow', 'leafy', 'olive', 'leafies', 'bush', 'frond', 'ivy']
 if __name__ == '__main__':
     g = GAME; os.makedirs(f'{g}/world/tex', exist_ok=True); d = decals(); l = cutouts(); assert list(d) == DECALS, [a for a in d if a not in DECALS]
     write(d, f'{g}/world/tex/decals.png', 'world/tex/decals.png'); assert list(l) == LEAF; write(l, f'{g}/world/tex/cutouts.png', 'world/tex/cutouts.png')

@@ -91,6 +91,7 @@ func _init() -> void:
 	quit()
 '''
 def main(t):
+    import soundcheck; lost = soundcheck.missing(); assert not lost, f'sounds that do not exist: {lost}'
     t0 = time.time(); licences(); d, changed, files = stage(t); textures(d, PROFILE[t], changed); json.dump(files, open(f'{d}/.stage.json', 'w')); addr = next((a[9:] for a in sys.argv if a.startswith('--server=')), '')
     if addr: q = f'{d}/project.godot'; s = open(q).read(); open(q, 'w').write(s.replace('config/service_url=""', f'config/service_url="{addr}"'))
     log = run([GODOT, '--headless', '--path', d, '--import']); err = [l for l in log.split('\n') if re.search(r'^(SCRIPT )?ERROR|Parse Error', l)]; print('import', len(err), 'errors', err[:4], f'{time.time() - t0:.0f}s', flush=True); out = f'{ROOT}/build/{t}'; shutil.rmtree(out, ignore_errors=True); os.makedirs(out, exist_ok=True)

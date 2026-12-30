@@ -215,12 +215,7 @@ def cable_run(K, pts, r=.014, sag=.09):
     for a, b in zip(pts[:-1], pts[1:]):
         a, b = np.array(a, float), np.array(b, float); L = np.linalg.norm(b - a); P = [a + (b - a) * q - np.array([0, 4 * sag * L * .25 * q * (1 - q) * 1.6, 0]) for q in np.linspace(0, 1, 12)]; K.tube(P, r, 'plate', 5, tint=(.05, .05, .05), caps=False)
 
-def shrub(K, p, s, leaf='grass_dry', n=3, tint=(1, 1, 1)):
-    K.push(p, K.rng.uniform(0, 180)); t = K.jitter(tint, .15)
-    for i in range(n):
-        a = math.pi * i / n; d = np.array([math.cos(a), 0, math.sin(a)]) * s * .62; q = [-d, d, d + np.array([0, s, 0]), -d + np.array([0, s, 0])]; prt = K.card(q, leaf, (1, 1), t, .3, grid=9, nrmup=.7, shadow=False); prt['wet'] = .35 if s > .5 else .2; prt['uv'] = np.asarray(prt['uv']) * .965 + .0175
-    K.pop()
-
+from plants import shrub
 def gable(K, p00, p10, p11, p01, mat, inner, nu, nv, holes=(), tint=(1, 1, 1), tinti=(1, 1, 1), th=.08, glass=True):
     """sheet with skylight cells. corners: eave a, eave b, ridge b, ridge a (outer face up)"""
     q = [np.asarray(p, float) for p in (p00, p10, p11, p01)]; n = nrm(np.cross(q[1] - q[0], q[3] - q[0])); f = lambda u, v: q[0] * (1 - u) * (1 - v) + q[1] * u * (1 - v) + q[2] * u * v + q[3] * (1 - u) * v

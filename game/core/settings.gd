@@ -50,6 +50,7 @@ func apply(k := "") -> void:
 	if k in ["", "gfx", "scale"]:
 		var vp := get_viewport(); if vp == null: return
 		vp.scaling_3d_scale = res(); vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][gfx()] as Viewport.MSAA; vp.mesh_lod_threshold = [3.0, 2.0, 1.2, 1.0][gfx()]
+		RenderingServer.global_shader_parameter_set("iv_q", Vector4(float(gfx() >= 1), float(gfx() >= 3), 0, 0)) # surface grain, shifting relief
 ## sun shadow: [mode, resolution, span, update every n frames]
 func shadow() -> Array: return [[0, 0, 0.0, 1], [1, 1024, 44.0, 1], [2, 2048, 46.0, 1], [2, 2048, 58.0, 1]][gfx()]
 func glow() -> bool: return gfx() >= 2
