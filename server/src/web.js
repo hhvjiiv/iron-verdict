@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { extname, join } from 'node:path';
 import { pipeline } from 'node:stream';
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.jpg': 'image/jpeg', '.png': 'image/png', '.woff': 'font/woff' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.jpg': 'image/jpeg', '.png': 'image/png', '.woff': 'font/woff' };
 const MANIFEST = { name: 'Iron Verdict', short_name: 'Iron Verdict', start_url: './', display: 'fullscreen', orientation: 'landscape', background_color: '#0B0D0F', theme_color: '#0B0D0F', icons: [{ src: 'icon-512.png', sizes: '512x512', type: 'image/png' }] };
 // the first line tells the page that the address it came from is also its game server, the rest lets phones keep it on the home screen without browser bars
 const HEAD = `<meta name="iv-service" content="here">

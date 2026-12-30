@@ -6,7 +6,7 @@ This branch is what runs online. The game itself, with its art, maps and tools, 
 
 ## Play on Android
 
-**[Download the Android app](https://github.com/hhvjiiv/iron-verdict/raw/android/iron-verdict.apk)** (235 MB)
+**[Download the Android app](https://github.com/hhvjiiv/iron-verdict/raw/android/iron-verdict.apk)** (264 MB)
 
 Open the file, allow apps from this source and tap **Install**. It needs Android 7 or newer on a 64-bit phone, and it plays online together with everyone who uses the browser version. It does not run on iPhones. More on branch [`android`](../../tree/android).
 
