@@ -20,6 +20,17 @@ func _auto_queue() -> void:
 	## unattended network tests
 	await get_tree().create_timer(1.0).timeout; Profile.d.play = {"queue": "ranked" if Game.args.has("ranked") else "quick", "mode": Game.args.queue, "map": Game.args.get("map", "auto"), "diff": "regular"}; play()
 func toast(s: String) -> void: toasts.append([s, 0.0])
+## the first press on PLAY offers a minute of practice, once
+var offer := false
+func _new_here() -> bool: return int(Profile.d.stats.matches) == 0 and not Profile.d.get("coached", false) and Online.party.is_empty() and Packs.available("proving") and not Game.args.has("nopop") and not Game.args.has("queue")
+func _offer() -> void:
+	layer_ = "offer"; modal = "offer"; rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.026, 0.032, 0.84)); var r := Rect2(size.x * 0.5 - 310, size.y * 0.5 - 120, 620, 240); box(r, Color(0.08, 0.092, 0.105, 0.98), 14, Color(UI.ACC, 0.5))
+	tx("FIRST TIME HERE?", Vector2(size.x * 0.5, r.position.y + 64), 42, UI.TXT, "hb", 1); tx("A short warm-up on the firing range before your first match.", Vector2(size.x * 0.5, r.position.y + 104), 21, UI.DIM, "b", 1)
+	var a := btn("of.yes", Rect2(r.position.x + 26, r.end.y - 88, 278, 62), "PRACTICE FIRST", true, "target", 25); var b := btn("of.no", Rect2(r.end.x - 304, r.end.y - 88, 278, 62), "SKIP AND PLAY", false, "play", 25); layer_ = ""
+	if not a and not b: return
+	offer = false; modal = ""; Profile.d["coached"] = true; Profile.save()
+	if a: Game.start({"mode": "range", "map": "proving", "warmup": 0.5, "coach": true})
+	else: play()
 func popup(rows: Array) -> void: pop = rows; pop_t = 0.0; Sfx.ui("ui/levelup")
 func go(s: String) -> void:
 	if s == scr: return
@@ -29,6 +40,7 @@ func go(s: String) -> void:
 func on_back() -> void:
 	if edit: _edit_done(false); return
 	if pop.size(): pop = []; return
+	if offer: offer = false; modal = ""; return
 	if find_t >= 0.0: _cancel(); return
 	if S.has(scr) and S[scr].has_method("back") and S[scr].back(self): return
 	if scr != "home": go("home")
@@ -89,6 +101,7 @@ func ui() -> void:
 func _above() -> void:
 	if find_t >= 0.0: _finding()
 	if pop.size(): _popup()
+	if offer: _offer()
 	if typing.size(): _keyboard(); layer_ = ""
 	if edit:
 		rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.025, 0.03, 0.82))
@@ -175,6 +188,7 @@ func _modes(b: Rect2) -> void:
 	if btn("m.ok", Rect2(x, size.y - 92, 290, 62), "CONFIRM", true, "check", 28): Profile.save(); go("home")
 # ---- matchmaking ------------------------------------------------------------------------------
 func play() -> void:
+	if _new_here(): offer = true; return
 	var q: Dictionary = Profile.d.play; if q.queue == "practice": Game.start({"mode": q.mode, "map": _map(q), "diff": q.diff}); return
 	if Online.party.size() and Online.party.get("leader", "") != Profile.d.uid: toast("Only the party leader can start"); return
 	find_t = 0.0; modal = "find"; find_msg = ""

@@ -40,9 +40,11 @@ function sweep() {
     }
   }
 }
+/** quick matches where everybody is still learning get the easiest AI operators, whatever their rating says */
+const NEWCOMER = 3; const learning = (ps) => ps.length > 0 && ps.every((p) => (store.user(p.uid)?.matches ?? 0) < NEWCOMER);
 async function launch(groups, lead) {
   for (const g of groups) queue.splice(queue.indexOf(g), 1); const M = MODES[lead.mode]; const all = groups.flatMap((g) => g.ps); for (const q of all) q.queued = false; const t = M.teams ? split(groups.map((g) => g.ps), M.size) : [all]; const players = (t ?? [all]).flatMap((x, i) => x.map((p) => Object.assign(p, { team: i })));
-  const maps = config.maps; const want = groups.map((g) => g.map).find((k) => maps.includes(k)); const avg = players.reduce((s, p) => s + p.rating, 0) / players.length; await begin({ mode: lead.mode, map: want ?? maps[Math.floor(Math.random() * maps.length)], ranked: lead.ranked, diff: avg < 900 ? 'recruit' : avg < 1200 ? 'regular' : avg < 1500 ? 'hardened' : 'veteran', bots: true, players });
+  const maps = config.maps; const want = groups.map((g) => g.map).find((k) => maps.includes(k)); const avg = players.reduce((s, p) => s + p.rating, 0) / players.length; await begin({ mode: lead.mode, map: want ?? maps[Math.floor(Math.random() * maps.length)], ranked: lead.ranked, diff: avg < 900 || (!lead.ranked && learning(players)) ? 'recruit' : avg < 1200 ? 'regular' : avg < 1500 ? 'hardened' : 'veteran', bots: true, players });
 }
 async function begin(m) {
   m.id = id(8); log('starting', m.mode, m.map, m.ranked ? 'ranked' : 'casual', 'players', m.players.length);

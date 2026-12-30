@@ -76,7 +76,11 @@ class FFA extends Mode:
 		var b: Pawn = null; for p in m.pawns.values(): if b == null or p.kills > b.kills: b = p
 		m.end({"winner": b.id if b else 0, "ffa": true, "mode": id})
 class Range_ extends Mode:
-	func setup() -> void: clock = 0.0
+	var coach: RefCounted
+	func setup() -> void:
+		clock = 0.0; if m.cfg.get("coach", false): coach = load("res://world/coach.gd").new(); coach.setup(m)
+	func rules(dt: float) -> void: if coach: coach.tick(dt)
+	func draw_top(h: Hud) -> void: if coach: coach.draw(h)
 	func pick_spawn(p: Pawn) -> Dictionary: return m.best_spawn(p, spawns("range") if spawns("range").size() else spawns("ffa")) if p.bot else m.best_spawn(p, spawns("range_a") if spawns("range_a").size() else spawns("a"))
 	func on_kill(v: Pawn, by: Pawn, w: String) -> void: super(v, by, w)
 class Dom extends Mode:

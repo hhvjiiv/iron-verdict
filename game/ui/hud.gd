@@ -66,7 +66,7 @@ func on_event(n: String, a: Array) -> void:
 func _kill(a: Array) -> void:
 	var v: Pawn = m.pawns.get(a[0]); var k: Pawn = m.pawns.get(a[1]); var me := m.me
 	if k == me and v != me:
-		var hs: bool = a[3]; pop("ELIMINATED " + v.pname.to_upper(), 100, UI.TXT); Sfx.ui("ui/kill", 0.0); hit_kind = 2; hit_t = 0.4; var w: String = a[2]; var q: Array = pc.wk.get(w, [0, 0]); q[0] += 1; if hs: q[1] += 1; _medal("HEADSHOT", 25)
+		var hs: bool = a[3]; pop("ELIMINATED " + v.pname.to_upper(), 100, UI.TXT); Sfx.ui("ui/kill", 0.0); Settings.buzz(70 if hs else 50, 0.9); hit_kind = 2; hit_t = 0.4; var w: String = a[2]; var q: Array = pc.wk.get(w, [0, 0]); q[0] += 1; if hs: q[1] += 1; _medal("HEADSHOT", 25)
 		pc.wk[w] = q; if w == "blade": pc.melee_k += 1; _medal("CLOSE WORK", 25)
 		if w in ["frag", "charge_s", "strike"]: pc.nade_k += 1
 		pc.best_streak = maxi(pc.best_streak, me.streak); pc.multi = pc.multi + 1 if m.time - pc.multi_t < 4.0 else 1
@@ -81,7 +81,17 @@ func _medal(s: String, n: int) -> void:
 	if medals.size() > 3: medals.pop_front()
 	Sfx.ui("ui/medal", -4.0)
 func _result(r: Dictionary) -> void:
-	res = pc.result(r); res_t = 0.0; pc.capture(false); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; Sfx.play_music("victory" if res.win else "defeat", 0.0, false); Sfx.say("draw" if res.draw else ("win" if res.win else "lose"), true); if m.mode.id != "range": summary = Profile.commit(res)
+	res = pc.result(r); res["bright"] = "" if res.win else _bright(res); res_t = 0.0; pc.capture(false); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; Sfx.play_music("victory" if res.win else "defeat", 0.0, false); Sfx.say("draw" if res.draw else ("win" if res.win else "lose"), true); if m.mode.id != "range": summary = Profile.commit(res)
+## what went well in a match that was not won: a personal record first, then being the best of the team, then a solid number. Call before the match enters the profile
+func _bright(r: Dictionary) -> String:
+	var H: Array = Profile.d.history; var k := int(r.kills); if int(r.streak) >= 3 and int(r.streak) > int(Profile.d.stats.best): return "NEW PERSONAL BEST   /   %d ELIMINATIONS IN ONE LIFE" % int(r.streak)
+	if H.size() >= 3 and k > 0 and H.all(func(h: Dictionary) -> bool: return k > int(h.k)): return "YOUR MOST ELIMINATIONS IN %d MATCHES   /   %d" % [H.size() + 1, k]
+	if m.mode.info.teams == 2:
+		for q in [["score", "TOP SCORE ON YOUR TEAM"], ["kills", "MOST ELIMINATIONS ON YOUR TEAM"], ["assists", "MOST ASSISTS ON YOUR TEAM"]]:
+			var own := int(m.me.get(q[0])); if own > 0 and m.pawns.values().all(func(p: Pawn) -> bool: return p == m.me or p.team != m.me.team or int(p.get(q[0])) < own): return "%s   /   %s" % [q[1], UI.num(own)]
+	if int(r.heads) >= 3: return "%d HEADSHOTS" % int(r.heads)
+	if int(r.shots) >= 30 and r.hits / float(r.shots) >= 0.3: return "%d%% ACCURACY" % roundi(100.0 * r.hits / float(r.shots))
+	return "%d ELIMINATIONS" % k if k > 1 else ""
 func toggle_chat() -> void: wheel = not wheel
 func back() -> void:
 	if pause: pause.on_back()
@@ -267,8 +277,9 @@ func _board(r: Rect2) -> void:
 			elif i % 2 == 0: draw_rect(Rect2(x, y, w, h - 3), Color(1, 1, 1, 0.03))
 			var a := 1.0 if p.alive else 0.45; UI.text(self, p.pname, Vector2(x + 14, y + h * 0.62), 20, Color(UI.ACC if p == m.me else UI.TXT, a), "c", 0, false); var vals := [p.kills, p.deaths, p.assists, p.score]; for j in 4: UI.text(self, str(vals[j]), Vector2(x + hx[j], y + h * 0.62), 20, Color(UI.TXT, a), "cb", 1, false)
 func _draw_result() -> void:
-	var c := size * 0.5; var u := minf(1.0, res_t / 0.5); draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.036, 0.043, 0.72 * u)); var col := UI.GOLD if res.win else (UI.TXT if res.draw else UI.FOE); var s := "DRAW" if res.draw else ("VICTORY" if res.win else "DEFEAT"); if res.mode == "br": s = "LAST ONE STANDING" if res.win else "PLACED #%d" % res.place
+	var c := size * 0.5; var u := minf(1.0, res_t / 0.5); draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.036, 0.043, 0.72 * u)); var col := UI.GOLD if res.win else UI.TXT; var s := "DRAW" if res.draw else ("VICTORY" if res.win else "DEFEAT"); if res.mode == "br": s = "LAST ONE STANDING" if res.win else "PLACED #%d" % res.place
 	var up := smoothstep(1.2, 1.9, res_t); var y := lerpf(c.y, 116.0, up); var k := 1.0 + 0.5 * pow(1.0 - u, 3); UI.text(self, s, Vector2(c.x, y), int(lerpf(124.0, 78.0, up) * k), Color(col, u), "h", 1); if up <= 0.0: return
+	if res.bright != "": UI.text(self, res.bright, Vector2(c.x, 152), 26, Color(UI.ACC, up), "cb", 1)
 	var a := up; var x := c.x - 470; var yy := 170.0; UI.panel(self, Rect2(x, yy, 455, size.y - yy - 96), Color(0.055, 0.064, 0.073, 0.94 * a), 12); UI.text(self, "COMBAT RECORD", Vector2(x + 24, yy + 40), 24, Color(UI.DIM, a), "c", 0, false); var rows := [["ELIMINATIONS", res.kills], ["DEATHS", res.deaths], ["ASSISTS", res.assists], ["HEADSHOTS", res.heads], ["ACCURACY", "%d%%" % roundi(100.0 * res.hits / maxf(1.0, res.shots))], ["BEST STREAK", res.streak], ["OBJECTIVES", res.caps], ["SCORE", UI.num(res.score)]]
 	for i in rows.size(): var q := yy + 74 + i * minf(38.0, (size.y - yy - 200) / 8.0); draw_line(Vector2(x + 24, q + 10), Vector2(x + 431, q + 10), Color(1, 1, 1, 0.06 * a)); UI.text(self, rows[i][0], Vector2(x + 24, q), 20, Color(UI.DIM, a), "cm", 0, false); UI.text(self, str(rows[i][1]), Vector2(x + 431, q), 24, Color(UI.TXT, a), "cb", 2, false)
 	x = c.x + 15; UI.panel(self, Rect2(x, yy, 455, size.y - yy - 96), Color(0.055, 0.064, 0.073, 0.94 * a), 12); if summary.size():

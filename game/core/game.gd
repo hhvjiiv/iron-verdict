@@ -16,7 +16,7 @@ func boot() -> void:
 	if args.has("shots") or args.has("quit") or args.has("log") or args.has("trace"): var tst: Node = load("res://core/auto_test.gd").new(); add_child(tst)
 	if args.has("soak"): var sk: Node = load("res://core/soak.gd").new(); add_child(sk)
 	if args.has("server"): var s: Node = load("res://net/server_main.gd").new(); s.name = "Server"; get_tree().root.add_child.call_deferred(s); return
-	if args.has("match"): start({"map": args.get("map", "kasir"), "mode": args.match, "diff": args.get("diff", "regular"), "auto": args.has("auto"), "warmup": float(args.get("warmup", "3"))}); return
+	if args.has("match"): start({"map": args.get("map", "kasir"), "mode": args.match, "diff": args.get("diff", "regular"), "auto": args.has("auto"), "warmup": float(args.get("warmup", "3")), "coach": args.has("coach")}); return
 	goto_menu()
 func goto_menu() -> void: await _fade(1.0); _clear(); get_tree().paused = false; menu = load(LOBBY).instantiate(); get_tree().root.add_child(menu); get_tree().current_scene = menu; await _fade(0.0)
 func _clear() -> void:

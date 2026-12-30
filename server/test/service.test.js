@@ -41,5 +41,10 @@ test('ranked: signed results move rank and reach the leaderboard, forged ones bo
   const [a, b] = [await enter('Winner'), await enter('Loser')]; a.send({ t: 'queue', mode: 'tdm', ranked: true, map: 'auto' }); b.send({ t: 'queue', mode: 'tdm', ranked: true, map: 'auto' }); const [ma, mb] = await Promise.all([a.want('match'), b.want('match')]); assert.equal(ma.id, mb.id, 'similar ratings meet'); const [ra, rb] = await Promise.all([a.want('result'), b.want('result')]); const [win, lose] = ra.rank > rb.rank ? [ra, rb] : [rb, ra]; assert.ok(win.rank > 15 && lose.rank === 0); assert.ok(win.rating > 1000 && lose.rating < 1000);
   a.send({ t: 'board', id: 'rating' }); const L = (await a.want('board')).list; assert.ok(L.length >= 4); for (let i = 1; i < L.length; i++) assert.ok(L[i - 1].v >= L[i].v); assert.match(log, /REPORT forged 403/); assert.match(log, /REPORT 200/); assert.match(log, /REPORT again 403/);
 });
+test('the first three quick matches are against the easiest AI operators', async () => {
+  const c = await enter('Newcomer'); const seen = [];
+  for (let i = 0; i < 4; i++) { const at = log.length; c.send({ t: 'queue', mode: 'ffa', ranked: false, map: 'kasir' }); await c.want('match'); await c.want('result'); seen.push(log.slice(at).match(/READY port=\d+ mode=ffa map=kasir diff=(\w+)/)?.[1]); await new Promise((ok) => setTimeout(ok, 400)); }
+  assert.deepEqual(seen, ['recruit', 'recruit', 'recruit', 'regular']);
+});
 test('modes that do not exist are ignored', async () => { const c = await enter('Delta'); c.send({ t: 'queue', mode: 'br', ranked: false }); c.send({ t: 'ping' }); await c.want('pong'); assert.ok(!c.inbox.some((m) => m.t === 'queue' && !m.off)); const h = await (await fetch(`http://127.0.0.1:${PORT}/health`)).json(); assert.equal(h.ok, true); });
 test('the same account on a second device replaces the first and says so', async () => { const a = await enter('Twice'); const b = new Client('Twice', a.uid, a.key); await b.connect(); await b.want('welcome'); assert.match((await a.want('bye')).m, /another device/); await a.closed; });
